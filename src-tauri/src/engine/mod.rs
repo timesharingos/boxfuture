@@ -1,4 +1,5 @@
 pub mod close;
+pub mod pass;
 pub mod read;
 pub mod write;
 

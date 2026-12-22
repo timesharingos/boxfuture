@@ -19,9 +19,14 @@ pub const STATE_MIGRATIONS: &[StateMigration] = &[
         note: "引入 state_version 表，记录数据模型状态版本",
         sql: include_str!("../migrations/0002_state_version.sql"),
     },
+    StateMigration {
+        version: "0.4.0-20261222-pass",
+        note: "引入通行证（pass）与计提实例（pass_occurrence）表",
+        sql: include_str!("../migrations/0003_pass.sql"),
+    },
 ];
 
-pub const CURRENT_STATE_VERSION: &str = "0.4.0-20261222-stateversion";
+pub const CURRENT_STATE_VERSION: &str = "0.4.0-20261222-pass";
 
 pub fn open(path: &Path) -> Res<Connection> {
     let conn = Connection::open(path)?;

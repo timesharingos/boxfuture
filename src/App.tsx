@@ -10,6 +10,7 @@ import NewEntry from "./features/NewEntry";
 import Ledger from "./features/Ledger";
 import Budget from "./features/Budget";
 import Future from "./features/Future";
+import Passes from "./features/Passes";
 import Accounts from "./features/Accounts";
 import Reports from "./features/Reports";
 import SettingsPage from "./features/Settings";
@@ -40,6 +41,11 @@ const NAV = [
     to: "/future",
     label: "未来义务",
     icon: "M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5",
+  },
+  {
+    to: "/passes",
+    label: "通行证",
+    icon: "M4 7h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4z",
   },
   {
     to: "/accounts",
@@ -188,6 +194,7 @@ export default function App() {
               <Route path="/ledger" element={<Ledger />} />
               <Route path="/budget" element={<Budget />} />
               <Route path="/future" element={<Future />} />
+              <Route path="/passes" element={<Passes />} />
               <Route path="/accounts" element={<Accounts />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/settings" element={<SettingsPage />} />

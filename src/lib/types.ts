@@ -325,3 +325,19 @@ export interface StateVersion {
   appliedAt: string;
   note: string | null;
 }
+
+export interface PassView {
+  id: number;
+  name: string;
+  accountId: string;
+  accountName: string | null;
+  pool: Pool;
+  amount: number;
+  schedule: string;
+  scheduleArg: string;
+  startDate: string;
+  active: boolean;
+  note: string | null;
+  occurrencesThisMonth: number;
+  totalThisMonth: number;
+}

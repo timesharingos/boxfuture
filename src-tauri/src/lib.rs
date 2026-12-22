@@ -83,6 +83,10 @@ pub fn run() {
             commands::open_attachment,
             commands::backup_database,
             commands::state_versions,
+            commands::list_passes,
+            commands::create_pass,
+            commands::set_pass_active,
+            commands::delete_pass,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

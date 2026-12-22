@@ -6,6 +6,7 @@ import type {
   CapacityReport,
   CashReport,
   StateVersion,
+  PassView,
   RealizeReport,  ClosedPeriod,
   CreatedEvent,
   EventDetail,
@@ -51,6 +52,10 @@ export function errorMessage(e: unknown): string {
 export const api = {
   bootstrap: () => call<Bootstrap>("bootstrap"),
   stateVersions: () => call<StateVersion[]>("state_versions"),
+  listPasses: () => call<PassView[]>("list_passes"),
+  createPass: (input: Record<string, unknown>) => call<PassView>("create_pass", { input }),
+  setPassActive: (id: number, active: boolean) => call<void>("set_pass_active", { id, active }),
+  deletePass: (id: number) => call<void>("delete_pass", { id }),
   refreshPeriods: () => call<ClosedPeriod[]>("refresh_periods"),
   closeMonth: (month: string) => call<ClosedPeriod>("close_month", { month }),
   reopenMonth: (month: string) => call<void>("reopen_month", { month }),

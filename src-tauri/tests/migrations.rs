@@ -3,11 +3,11 @@ use std::path::PathBuf;
 
 fn temp_db(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("boxfuture.db");
-    if path.exists() {
-        std::fs::remove_file(&path).unwrap();
-    }
     path
 }
 
@@ -15,9 +15,10 @@ fn temp_db(name: &str) -> PathBuf {
 fn fresh_db_records_state_version() {
     let conn = db::open_memory().unwrap();
     let rows = db::state_versions(&conn).unwrap();
-    assert_eq!(rows.len(), 1);
+    assert_eq!(rows.len(), db::STATE_MIGRATIONS.len());
     assert_eq!(rows[0].0, db::CURRENT_STATE_VERSION);
-    assert_eq!(rows[0].0, "0.4.0-20261222-stateversion");
+    assert_eq!(rows[0].0, "0.4.0-20261222-pass");
+    assert_eq!(rows[1].0, "0.4.0-20261222-stateversion");
     assert!(rows[0].2.is_some(), "应有迁移说明");
 }
 
@@ -32,7 +33,7 @@ fn legacy_db_without_state_version_is_migrated_and_backed_up() {
 
     let conn = db::open(&path).unwrap();
     let rows = db::state_versions(&conn).unwrap();
-    assert_eq!(rows.len(), 1);
+    assert_eq!(rows.len(), db::STATE_MIGRATIONS.len());
     assert_eq!(rows[0].0, db::CURRENT_STATE_VERSION);
 
     let dir = path.parent().unwrap();
@@ -51,7 +52,11 @@ fn reopening_migrated_db_is_a_noop() {
     drop(conn1);
     let conn2 = db::open(&path).unwrap();
     let rows = db::state_versions(&conn2).unwrap();
-    assert_eq!(rows.len(), 1, "不应重复记录同一次迁移");
+    assert_eq!(
+        rows.len(),
+        db::STATE_MIGRATIONS.len(),
+        "不应重复记录同一次迁移"
+    );
     let dir = path.parent().unwrap();
     let backups: Vec<_> = std::fs::read_dir(dir)
         .unwrap()

@@ -6,6 +6,7 @@ use tauri::State;
 use crate::db;
 use crate::domain::*;
 use crate::engine::close::ClosedPeriod;
+use crate::engine::pass::*;
 use crate::engine::read::{
     AccountView, EventDetail, EventView, Obligation, QuotaGrant, QuotaPoint, TagRuleView,
 };
@@ -52,6 +53,7 @@ pub fn bootstrap(state: State<'_, AppState>) -> Res<Bootstrap> {
     let book = Book::new(&conn);
     let month = current_month();
     let auto_closed = book.ensure_periods()?;
+    book.tx(|| book.ensure_passes())?;
     let accounts = book.accounts(&month)?;
     let tag_rules = book.tag_rule_views(None, &month)?;
     let settings = book.settings_map()?;
@@ -96,7 +98,10 @@ pub fn bootstrap(state: State<'_, AppState>) -> Res<Bootstrap> {
 #[tauri::command]
 pub fn refresh_periods(state: State<'_, AppState>) -> Res<Vec<ClosedPeriod>> {
     let conn = state.db.lock().unwrap();
-    Book::new(&conn).ensure_periods()
+    let book = Book::new(&conn);
+    let closed = book.ensure_periods()?;
+    book.tx(|| book.ensure_passes())?;
+    Ok(closed)
 }
 
 #[tauri::command]
@@ -552,4 +557,31 @@ pub fn state_versions(state: State<'_, AppState>) -> Res<Vec<StateVersionView>> 
             note,
         })
         .collect())
+}
+
+#[tauri::command]
+pub fn list_passes(state: State<'_, AppState>) -> Res<Vec<PassView>> {
+    let conn = state.db.lock().unwrap();
+    Book::new(&conn).list_passes()
+}
+
+#[tauri::command]
+pub fn create_pass(state: State<'_, AppState>, input: PassInput) -> Res<PassView> {
+    let conn = state.db.lock().unwrap();
+    let book = Book::new(&conn);
+    book.tx(|| book.create_pass(input))
+}
+
+#[tauri::command]
+pub fn set_pass_active(state: State<'_, AppState>, id: i64, active: bool) -> Res<()> {
+    let conn = state.db.lock().unwrap();
+    let book = Book::new(&conn);
+    book.tx(|| book.set_pass_active(id, active))
+}
+
+#[tauri::command]
+pub fn delete_pass(state: State<'_, AppState>, id: i64) -> Res<()> {
+    let conn = state.db.lock().unwrap();
+    let book = Book::new(&conn);
+    book.tx(|| book.delete_pass(id))
 }

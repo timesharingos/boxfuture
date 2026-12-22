@@ -543,6 +543,51 @@ const EN: Record<string, string> = {
   "兑现比例": "Realization rate",
   "规律预算在月初记为应收收入；兑现是它的实际到账，累计不超过当月额度。欠兑现 = 额度 − 已兑现，按月清零。":
     "The recurring quota is booked as receivable income at the start of the month; realization is what actually arrived, capped at that month's quota. Owed = quota − realized, reset every month.",
+
+  // 通行证
+  "通行证": "Passes",
+  "通行证是一组周期计提：创建后把本月剩余的发生日一次性占位（未核销前一直锁着预算），实际金额再通过核销录入。适合每天饭费这类基础账本。":
+    "A pass is a set of scheduled accruals: on creation it reserves every remaining occurrence this month (budget stays locked until settled), and actual amounts are recorded through settlement. Good for daily basics like meals.",
+  "+ 新建通行证": "+ New pass",
+  "新建通行证": "New pass",
+  "生效中": "Active",
+  "已暂停": "Paused",
+  "暂停": "Pause",
+  "已删除通行证，已生成的计提保留": "Pass deleted; generated accruals were kept",
+  "启用": "Enable",
+  "每 N 天": "Every N days",
+  "每天": "Daily",
+  "每周 {{d}}": "Weekly on {{d}}",
+  "每 {{n}} 天": "Every {{n}} days",
+  "每月 {{d}} 号": "Monthly on the {{d}}",
+  "周一": "Mon",
+  "周二": "Tue",
+  "周三": "Wed",
+  "周四": "Thu",
+  "周五": "Fri",
+  "周六": "Sat",
+  "周日": "Sun",
+  "每次": "Each",
+  "起始日": "Start date",
+  "本月已生成 {{n}} 笔，共 {{x}}": "{{n}} generated this month, {{x}} total",
+  "还没有通行证": "No passes yet",
+  "点右上角新建一个": "Create one in the top-right corner",
+  "如：饭费": "e.g. Meals",
+  "请填写通行证名称": "Enter a pass name",
+  "请选择每周几": "Select at least one weekday",
+  "每次金额": "Amount per occurrence",
+  "周期": "Schedule",
+  "每周几": "Weekday",
+  "可多选": "Multiple allowed",
+  "每几天一次": "Every N days",
+  "1～366": "1–366",
+  "每月几号": "Day of month",
+  "可填多个，用逗号分隔；当月没有该日时夹到月末":
+    "Comma-separated; if the month lacks that day it clamps to month end",
+  "通行证已创建，本月剩余发生日已生成计提":
+    "Pass created; accruals generated for the remaining days of this month",
+  "创建后立即生成本月剩余的发生日（从今天开始，不补过去）；之后每个月进入时自动生成整月。暂停或删除只停模板，已生成的计提保留，可在「未来义务」里核销。":
+    "On creation, every remaining occurrence this month is generated (starting today, no backfill); each later month is generated in full when it begins. Pausing or deleting only stops the template — generated accruals are kept and can be settled from Obligations.",
 };
 
 function detectLang(): Lang {
