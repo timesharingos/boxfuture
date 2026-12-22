@@ -74,6 +74,8 @@ First launch creates three sample accounts (daily card / reserve card / investme
 | Futures | Deposit + balance, **deposit and balance may use different accounts and pools**, item lines, extra fees, vendors, original currency and FX rate, attachments, multiple payments, settlement, roll-over, cancellation |
 | Accrual | An estimate that parks budget indefinitely; settling it produces a real spot entry |
 | Realization | Records the recurring budget actually arriving; multiple entries, capped at the monthly quota, reversible |
+| Passes | Recurring accrual templates (daily / weekday(s) / every N days / monthly day(s)): creating one pre-reserves every remaining occurrence of the month; each occurrence is an ordinary accrual settled through the normal flow; pausable/deletable |
+| Aggregate Entry | DWIM pre-entry buffer (localStorage, nothing written until confirmed): enter lines with a temporary tag, grouped live by type/date/tag/account/pool semantics; confirm writes one real transaction per group with the originals in the note; the `Internal transfer` tag is a draft and is discarded |
 | Reversal | Partial and repeated, may exceed the original amount (the excess becomes a new expense) |
 | Transfer | Between accounts and pools; `one-off → recurring` is forbidden |
 | Income | Regular and one-off income; one-off income can only enter the one-off pool |
@@ -97,6 +99,9 @@ First launch creates three sample accounts (daily card / reserve card / investme
 12. **Recurring quota is income**: each account's monthly quota is booked as *recurring budget* income, so the P&L net equals `quota − spending`.
 13. **Realization**: recording realized budget is a cash inflow only — spendable budget is unchanged, the cumulative total may not exceed the month's quota, and entries in a closed month are rejected.
 14. **Virtual close**: projections use the current month's actual realization ratio and 100% for future months; report rows in future months are tagged `Forecast`.
+15. **Data-model stateversion**: the `state_version` table records every data-model migration (version, time, note); old databases migrate automatically on startup after a backup is written to `boxfuture.db.pre-migration-<time>`; a database newer than the app refuses to open. Current state: `0.4.0-20261222-pass`.
+16. **Passes**: a pass generates ordinary accruals (`estimated` + obligation) on its occurrence dates; settlement and grading reuse the existing flow; only the current month is generated and nothing before the creation date.
+17. **Aggregate Entry**: the buffer lives only in the browser (`boxfuture.dwim.v1`); the grouping key contains only fields that decide the ledger outcome (type, date, temporary tag, account, pool, etc.); after aggregation the title is `date · tag · account · pool`, the original lines go into the note, and grading is derived from the summed amount.
 
 ## Project layout
 
