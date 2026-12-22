@@ -1,5 +1,5 @@
 import { t } from "../lib/i18n";
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBootstrap, useInvalidateAll, useRealization } from "../lib/queries";
 import { api, errorMessage } from "../lib/ipc";
@@ -18,6 +18,14 @@ import {
   toast,
 } from "../components/ui";
 import { cls } from "../lib/format";
+
+/** DWIM 捕获：设置了 capture 时，表单提交不会写库，而是把 payload 交给调用方。 */
+export type CaptureCtx = {
+  capture: (kind: string, payload: Record<string, unknown>) => void;
+  initial?: Record<string, unknown>;
+};
+export const CaptureContext = createContext<CaptureCtx | null>(null);
+
 
 type Tab = "spot" | "futures" | "accrual" | "transfer" | "income" | "opening" | "realize";
 
@@ -315,14 +323,26 @@ function SpotForm({
 }) {
   const invalidate = useInvalidateAll();
   const navigate = useNavigate();
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
-  const [amount, setAmount] = useState(0);
-  const [pool, setPool] = useState<Pool>("recurring");
-  const [date, setDate] = useState(todayStr());
-  const [budgetMonth, setBudgetMonth] = useState("");
-  const [tag, setTag] = useState("auto");
-  const [meta, setMeta] = useState<MetaState>(EMPTY_META);
-  const [note, setNote] = useState("");
+  const cap = useContext(CaptureContext);
+  const init = (cap?.initial ?? {}) as Record<string, any>;
+  const [accountId, setAccountId] = useState(init.accountId ?? accounts[0]?.id ?? "");
+  const [amount, setAmount] = useState<number>(init.amount ?? 0);
+  const [pool, setPool] = useState<Pool>((init.pool as Pool) ?? "recurring");
+  const [date, setDate] = useState(init.accrualDate ?? todayStr());
+  const [budgetMonth, setBudgetMonth] = useState(init.budgetMonth ?? "");
+  const [tag, setTag] = useState(init.tag ?? "auto");
+  const [meta, setMeta] = useState<MetaState>({
+    ...EMPTY_META,
+    title: init.title ?? "",
+    reason: init.reason ?? "",
+    urgency: init.urgency ?? "",
+    marketPrice: init.marketPrice ?? 0,
+    expectedEffect: init.expectedEffect ?? "",
+    usageMonths: init.usageMonths ?? 0,
+    necessity: init.necessity ?? "",
+    purpose: init.purpose ?? "",
+  });
+  const [note, setNote] = useState(init.note ?? "");
   const [busy, setBusy] = useState(false);
 
   const effectiveMonth = budgetMonth || date.slice(0, 7) || currentMonthStr();
@@ -332,7 +352,7 @@ function SpotForm({
     if (amount <= 0) return toast(t("金额必须大于 0"), "error");
     setBusy(true);
     try {
-      const res = await api.createSpot({
+      const payload = {
         accountId,
         amount,
         pool,
@@ -348,7 +368,15 @@ function SpotForm({
         necessity: meta.necessity || null,
         purpose: meta.purpose || null,
         note: note || null,
-      });
+      };
+      if (cap?.capture) {
+        cap.capture("spot", payload);
+        setAmount(0);
+        setMeta(EMPTY_META);
+        setNote("");
+        return;
+      }
+      const res = await api.createSpot(payload);
       res.warnings.forEach((w) => toast(w, "info"));
       toast(`${t("已记账")}${res.tagUpgraded ? t("（分级已自动升级）") : ""}`, "success");
       invalidate();
@@ -451,23 +479,49 @@ function FuturesForm({
   const boot = useBootstrap();
   const invalidate = useInvalidateAll();
   const navigate = useNavigate();
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
-  const [pool, setPool] = useState<Pool>("oneoff");
-  const [balanceAccountId, setBalanceAccountId] = useState(accounts[0]?.id ?? "");
-  const [balancePool, setBalancePool] = useState<Pool>("oneoff");
-  const [date, setDate] = useState(todayStr());
-  const [title, setTitle] = useState("");
-  const [total, setTotal] = useState(0);
-  const [deposit, setDeposit] = useState(0);
-  const [balanceMonth, setBalanceMonth] = useState(addMonths(currentMonthStr(), 1));
-  const [vendorName, setVendorName] = useState("");
-  const [currency, setCurrency] = useState("");
-  const [originalTotal, setOriginalTotal] = useState(0);
-  const [fxRate, setFxRate] = useState("");
-  const [deadline, setDeadline] = useState("");
-  const [meta, setMeta] = useState<MetaState>(EMPTY_META);
-  const [note, setNote] = useState("");
-  const [lines, setLines] = useState<LineRow[]>([]);
+  const cap = useContext(CaptureContext);
+  const init = (cap?.initial ?? {}) as Record<string, any>;
+  const [accountId, setAccountId] = useState(init.accountId ?? accounts[0]?.id ?? "");
+  const [pool, setPool] = useState<Pool>((init.pool as Pool) ?? "oneoff");
+  const [balanceAccountId, setBalanceAccountId] = useState(
+    init.balanceAccountId ?? accounts[0]?.id ?? "",
+  );
+  const [balancePool, setBalancePool] = useState<Pool>((init.balancePool as Pool) ?? "oneoff");
+  const [date, setDate] = useState(init.accrualDate ?? todayStr());
+  const [title, setTitle] = useState(init.title ?? "");
+  const [total, setTotal] = useState<number>(init.total ?? 0);
+  const [deposit, setDeposit] = useState<number>(init.deposit ?? 0);
+  const [balanceMonth, setBalanceMonth] = useState(
+    init.balanceMonth ?? addMonths(currentMonthStr(), 1),
+  );
+  const [vendorName, setVendorName] = useState(init.vendorName ?? "");
+  const [currency, setCurrency] = useState(init.currency ?? "");
+  const [originalTotal, setOriginalTotal] = useState<number>(init.originalTotal ?? 0);
+  const [fxRate, setFxRate] = useState(init.fxRate ?? "");
+  const [deadline, setDeadline] = useState(init.orderDeadline ?? "");
+  const [meta, setMeta] = useState<MetaState>({
+    ...EMPTY_META,
+    title: "",
+    reason: init.reason ?? "",
+    urgency: init.urgency ?? "",
+    marketPrice: init.marketPrice ?? 0,
+    expectedEffect: init.expectedEffect ?? "",
+    usageMonths: init.usageMonths ?? 0,
+    necessity: init.necessity ?? "",
+    purpose: init.purpose ?? "",
+  });
+  const [note, setNote] = useState(init.note ?? "");
+  const [lines, setLines] = useState<LineRow[]>(
+    Array.isArray(init.lines)
+      ? init.lines.map((l: any) => ({
+          key: ++lineKey,
+          kind: l.kind ?? "item",
+          name: l.name ?? "",
+          qty: l.qty ?? 1,
+          unitPrice: l.unitPrice ?? 0,
+        }))
+      : [],
+  );
   const [busy, setBusy] = useState(false);
 
   const linesTotal = lines.reduce((s, l) => s + Math.round(l.qty * l.unitPrice), 0);
@@ -481,7 +535,7 @@ function FuturesForm({
     if (deposit > grandTotal) return toast(t("定金不能超过总额"), "error");
     setBusy(true);
     try {
-      const res = await api.createFutures({
+      const payload = {
         accountId,
         pool,
         balanceAccountId,
@@ -515,7 +569,12 @@ function FuturesForm({
         necessity: meta.necessity || null,
         purpose: meta.purpose || null,
         note: note || null,
-      });
+      };
+      if (cap?.capture) {
+        cap.capture("futures", payload);
+        return;
+      }
+      const res = await api.createFutures(payload);
       res.warnings.forEach((w) => toast(w, "info"));
       toast(
         t("订单已建立，尾款 {{x}} 已锁定 {{m}}", {
@@ -743,14 +802,16 @@ function FuturesForm({
 function AccrualForm({ accounts }: { accounts: { id: string; name: string }[] }) {
   const invalidate = useInvalidateAll();
   const navigate = useNavigate();
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
-  const [amount, setAmount] = useState(0);
-  const [pool, setPool] = useState<Pool>("oneoff");
-  const [date, setDate] = useState(todayStr());
-  const [budgetMonth, setBudgetMonth] = useState(currentMonthStr());
-  const [title, setTitle] = useState("");
-  const [reason, setReason] = useState("");
-  const [note, setNote] = useState("");
+  const cap = useContext(CaptureContext);
+  const init = (cap?.initial ?? {}) as Record<string, any>;
+  const [accountId, setAccountId] = useState(init.accountId ?? accounts[0]?.id ?? "");
+  const [amount, setAmount] = useState<number>(init.amount ?? 0);
+  const [pool, setPool] = useState<Pool>((init.pool as Pool) ?? "oneoff");
+  const [date, setDate] = useState(init.accrualDate ?? todayStr());
+  const [budgetMonth, setBudgetMonth] = useState(init.budgetMonth ?? currentMonthStr());
+  const [title, setTitle] = useState(init.title ?? "");
+  const [reason, setReason] = useState(init.reason ?? "");
+  const [note, setNote] = useState(init.note ?? "");
   const [busy, setBusy] = useState(false);
 
   async function submit() {
@@ -758,7 +819,7 @@ function AccrualForm({ accounts }: { accounts: { id: string; name: string }[] })
     if (amount <= 0) return toast(t("金额必须大于 0"), "error");
     setBusy(true);
     try {
-      await api.createAccrual({
+      const payload = {
         accountId,
         amount,
         pool,
@@ -767,7 +828,13 @@ function AccrualForm({ accounts }: { accounts: { id: string; name: string }[] })
         title: title || null,
         reason: reason || null,
         note: note || null,
-      });
+      };
+      if (cap?.capture) {
+        cap.capture("accrual", payload);
+        setAmount(0);
+        return;
+      }
+      await api.createAccrual(payload);
       toast(
         t("已计提 {{x}}，锁定 {{m}}", { x: yuan(amount), m: monthLabel(budgetMonth) }),
         "success",
@@ -828,13 +895,17 @@ function AccrualForm({ accounts }: { accounts: { id: string; name: string }[] })
 
 function TransferForm({ accounts }: { accounts: { id: string; name: string }[] }) {
   const invalidate = useInvalidateAll();
-  const [from, setFrom] = useState(accounts[0]?.id ?? "");
-  const [to, setTo] = useState(accounts[1]?.id ?? accounts[0]?.id ?? "");
-  const [fromPool, setFromPool] = useState<Pool>("recurring");
-  const [toPool, setToPool] = useState<Pool>("oneoff");
-  const [amount, setAmount] = useState(0);
-  const [date, setDate] = useState(todayStr());
-  const [note, setNote] = useState("");
+  const cap = useContext(CaptureContext);
+  const init = (cap?.initial ?? {}) as Record<string, any>;
+  const [from, setFrom] = useState(init.fromAccountId ?? accounts[0]?.id ?? "");
+  const [to, setTo] = useState(
+    init.toAccountId ?? accounts[1]?.id ?? accounts[0]?.id ?? "",
+  );
+  const [fromPool, setFromPool] = useState<Pool>((init.fromPool as Pool) ?? "recurring");
+  const [toPool, setToPool] = useState<Pool>((init.toPool as Pool) ?? "oneoff");
+  const [amount, setAmount] = useState<number>(init.amount ?? 0);
+  const [date, setDate] = useState(init.date ?? todayStr());
+  const [note, setNote] = useState(init.note ?? "");
   const [busy, setBusy] = useState(false);
 
   const illegal = fromPool === "oneoff" && toPool === "recurring";
@@ -843,7 +914,7 @@ function TransferForm({ accounts }: { accounts: { id: string; name: string }[] }
     if (amount <= 0) return toast(t("金额必须大于 0"), "error");
     setBusy(true);
     try {
-      await api.createTransfer({
+      const payload = {
         fromAccountId: from,
         toAccountId: to,
         amount,
@@ -851,7 +922,13 @@ function TransferForm({ accounts }: { accounts: { id: string; name: string }[] }
         toPool,
         date,
         note: note || null,
-      });
+      };
+      if (cap?.capture) {
+        cap.capture("transfer", payload);
+        setAmount(0);
+        return;
+      }
+      await api.createTransfer(payload);
       toast(t("转账已记录"), "success");
       invalidate();
     } catch (e) {
@@ -902,13 +979,17 @@ function TransferForm({ accounts }: { accounts: { id: string; name: string }[] }
 
 function IncomeForm({ accounts }: { accounts: { id: string; name: string }[] }) {
   const invalidate = useInvalidateAll();
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
-  const [amount, setAmount] = useState(0);
-  const [kind, setKind] = useState<"regular" | "oneoff">("regular");
-  const [pool, setPool] = useState<Pool>("recurring");
-  const [date, setDate] = useState(todayStr());
-  const [title, setTitle] = useState("");
-  const [note, setNote] = useState("");
+  const cap = useContext(CaptureContext);
+  const init = (cap?.initial ?? {}) as Record<string, any>;
+  const [accountId, setAccountId] = useState(init.accountId ?? accounts[0]?.id ?? "");
+  const [amount, setAmount] = useState<number>(init.amount ?? 0);
+  const [kind, setKind] = useState<"regular" | "oneoff">(
+    (init.incomeKind as "regular" | "oneoff") ?? "regular",
+  );
+  const [pool, setPool] = useState<Pool>((init.pool as Pool) ?? "recurring");
+  const [date, setDate] = useState(init.date ?? todayStr());
+  const [title, setTitle] = useState(init.title ?? "");
+  const [note, setNote] = useState(init.note ?? "");
   const [busy, setBusy] = useState(false);
 
   function setIncomeKind(k: "regular" | "oneoff") {
@@ -920,7 +1001,7 @@ function IncomeForm({ accounts }: { accounts: { id: string; name: string }[] }) 
     if (amount <= 0) return toast(t("金额必须大于 0"), "error");
     setBusy(true);
     try {
-      await api.createIncome({
+      const payload = {
         accountId,
         amount,
         pool,
@@ -928,7 +1009,13 @@ function IncomeForm({ accounts }: { accounts: { id: string; name: string }[] }) 
         date,
         title: title || null,
         note: note || null,
-      });
+      };
+      if (cap?.capture) {
+        cap.capture("income", payload);
+        setAmount(0);
+        return;
+      }
+      await api.createIncome(payload);
       toast(t("收入已记录"), "success");
       invalidate();
       setAmount(0);
@@ -984,23 +1071,30 @@ function IncomeForm({ accounts }: { accounts: { id: string; name: string }[] }) 
 
 function OpeningForm({ accounts }: { accounts: { id: string; name: string }[] }) {
   const invalidate = useInvalidateAll();
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
-  const [pool, setPool] = useState<Pool>("oneoff");
-  const [amount, setAmount] = useState(0);
-  const [date, setDate] = useState(todayStr());
-  const [note, setNote] = useState("");
+  const cap = useContext(CaptureContext);
+  const init = (cap?.initial ?? {}) as Record<string, any>;
+  const [accountId, setAccountId] = useState(init.accountId ?? accounts[0]?.id ?? "");
+  const [pool, setPool] = useState<Pool>((init.pool as Pool) ?? "oneoff");
+  const [amount, setAmount] = useState<number>(init.amount ?? 0);
+  const [date, setDate] = useState(init.date ?? todayStr());
+  const [note, setNote] = useState(init.note ?? "");
   const [busy, setBusy] = useState(false);
 
   async function submit() {
     setBusy(true);
     try {
-      await api.createOpening({
+      const payload = {
         accountId,
         pool,
         amount,
         date,
         note: note || null,
-      });
+      };
+      if (cap?.capture) {
+        cap.capture("opening", payload);
+        return;
+      }
+      await api.createOpening(payload);
       toast(t("期初余额已记录"), "success");
       invalidate();
     } catch (e) {
@@ -1040,11 +1134,13 @@ function OpeningForm({ accounts }: { accounts: { id: string; name: string }[] })
 
 function RealizeForm({ accounts }: { accounts: { id: string; name: string }[] }) {
   const invalidate = useInvalidateAll();
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
-  const [month, setMonth] = useState(currentMonthStr());
-  const [amount, setAmount] = useState(0);
-  const [date, setDate] = useState(todayStr());
-  const [note, setNote] = useState("");
+  const cap = useContext(CaptureContext);
+  const init = (cap?.initial ?? {}) as Record<string, any>;
+  const [accountId, setAccountId] = useState(init.accountId ?? accounts[0]?.id ?? "");
+  const [month, setMonth] = useState(init.month ?? currentMonthStr());
+  const [amount, setAmount] = useState<number>(init.amount ?? 0);
+  const [date, setDate] = useState(init.date ?? todayStr());
+  const [note, setNote] = useState(init.note ?? "");
   const [busy, setBusy] = useState(false);
 
   const rep = useRealization(month, month);
@@ -1059,7 +1155,14 @@ function RealizeForm({ accounts }: { accounts: { id: string; name: string }[] })
     if (amount <= 0) return toast(t("金额必须大于 0"), "error");
     setBusy(true);
     try {
-      await api.createRealize({ accountId, month, amount, date, note: note || null });
+      const payload = { accountId, month, amount, date, note: note || null };
+      if (cap?.capture) {
+        cap.capture("realize", payload);
+        setAmount(0);
+        setNote("");
+        return;
+      }
+      await api.createRealize(payload);
       toast(t("兑现已记录"), "success");
       invalidate();
       setAmount(0);
@@ -1121,4 +1224,15 @@ function RealizeForm({ accounts }: { accounts: { id: string; name: string }[] })
   );
 }
 
-export { TagFields, EMPTY_META, type MetaState };
+export {
+  TagFields,
+  EMPTY_META,
+  type MetaState,
+  SpotForm,
+  FuturesForm,
+  AccrualForm,
+  TransferForm,
+  IncomeForm,
+  OpeningForm,
+  RealizeForm,
+};

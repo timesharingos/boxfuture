@@ -11,6 +11,7 @@ import Ledger from "./features/Ledger";
 import Budget from "./features/Budget";
 import Future from "./features/Future";
 import Passes from "./features/Passes";
+import Dwim from "./features/Dwim";
 import Accounts from "./features/Accounts";
 import Reports from "./features/Reports";
 import SettingsPage from "./features/Settings";
@@ -46,6 +47,11 @@ const NAV = [
     to: "/passes",
     label: "通行证",
     icon: "M4 7h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4z",
+  },
+  {
+    to: "/dwim",
+    label: "聚合录入",
+    icon: "M4 6h16M4 12h10M4 18h7",
   },
   {
     to: "/accounts",
@@ -195,6 +201,7 @@ export default function App() {
               <Route path="/budget" element={<Budget />} />
               <Route path="/future" element={<Future />} />
               <Route path="/passes" element={<Passes />} />
+              <Route path="/dwim" element={<Dwim />} />
               <Route path="/accounts" element={<Accounts />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/settings" element={<SettingsPage />} />

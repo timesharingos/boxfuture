@@ -588,6 +588,31 @@ const EN: Record<string, string> = {
     "Pass created; accruals generated for the remaining days of this month",
   "创建后立即生成本月剩余的发生日（从今天开始，不补过去）；之后每个月进入时自动生成整月。暂停或删除只停模板，已生成的计提保留，可在「未来义务」里核销。":
     "On creation, every remaining occurrence this month is generated (starting today, no backfill); each later month is generated in full when it begins. Pausing or deleting only stops the template — generated accruals are kept and can be settled from Obligations.",
+
+  // 聚合录入（DWIM）
+  "聚合录入": "Aggregate Entry",
+  "聚合录入：按正常方式逐条录入并打一个临时 tag，提交只进入缓冲、不写库；相同语义（类型 / 日期 / 临时 tag / 账户 / 池等）的缓冲行会实时聚合。确认后才会写成正式交易：项目描述为「日期 · tag · 账户 · 池」，原始明细进备注。":
+    "Aggregate Entry: enter lines one by one with a temporary tag; submitting only adds them to a buffer (nothing is written). Lines with the same semantics (type / date / tag / account / pool, etc.) are grouped live. Only after you confirm are they written as real transactions: the title is “date · tag · account · pool” and the original details go into the note.",
+  "临时 tag": "Temporary tag",
+  "只用于聚合索引和最终项目描述；内转账会在确认时直接丢弃":
+    "Used only as the grouping key and in the final title; the “Internal transfer” tag is discarded on confirm",
+  "内转账": "Internal transfer",
+  "正在编辑缓冲行；提交会更新它，不会写库": "Editing a buffered line; submitting updates it without writing to the ledger",
+  "取消编辑": "Cancel editing",
+  "缓冲 · 实时聚合": "Buffer · live aggregation",
+  "清空缓冲": "Clear buffer",
+  "确认入库": "Confirm & write",
+  "缓冲为空": "Buffer is empty",
+  "先在左边录入几条，再回来确认": "Add a few lines on the left first",
+  "{{n}} 笔 · 合计 {{x}}": "{{n}} lines · total {{x}}",
+  "草稿，不写入": "Draft, not written",
+  "自动分级：{{l}}": "Auto level: {{l}}",
+  "该聚合交易自动进入「{{l}}」，需要补填：": "This aggregated entry is graded “{{l}}” and needs:",
+  "已更新缓冲行": "Buffered line updated",
+  "已加入缓冲（尚未写入账本）": "Added to buffer (not written yet)",
+  "确定清空缓冲？不会写入任何交易。": "Clear the buffer? Nothing will be written to the ledger.",
+  "内转账只是草稿，已丢弃": "Internal-transfer drafts discarded",
+  "已写入 {{n}} 笔聚合交易": "Wrote {{n}} aggregated transactions",
 };
 
 function detectLang(): Lang {
