@@ -41,6 +41,7 @@ const KIND_LABEL: Record<DwimKind, string> = {
 const KINDS: DwimKind[] = ["spot", "futures", "accrual", "transfer", "income", "opening", "realize"];
 
 const INNER_TAG = "内转账";
+const isInnerTag = (tag: string) => tag.trim() === INNER_TAG;
 const LS_KEY = "boxfuture.dwim.v1";
 
 interface DwimItem {
@@ -314,12 +315,11 @@ export default function Dwim() {
   }
 
   function capture(kind: string, payload: Record<string, unknown>) {
+    const tag = tagInput.trim() || "未分类";
     if (editingId) {
       setItems((prev) =>
         prev.map((it) =>
-          it.id === editingId
-            ? { ...it, kind: kind as DwimKind, tag: tagInput || "未分类", payload }
-            : it,
+          it.id === editingId ? { ...it, kind: kind as DwimKind, tag, payload } : it,
         ),
       );
       setEditingId(null);
@@ -327,7 +327,7 @@ export default function Dwim() {
     } else {
       setItems((prev) => [
         ...prev,
-        { id: newId(), kind: kind as DwimKind, tag: tagInput || "未分类", payload },
+        { id: newId(), kind: kind as DwimKind, tag, payload },
       ]);
       toast(t("已加入缓冲（尚未写入账本）"), "success");
     }
@@ -452,7 +452,7 @@ export default function Dwim() {
   }
 
   async function confirmAll() {
-    const toWrite = groups.filter((g) => g.tag !== INNER_TAG);
+    const toWrite = groups.filter((g) => !isInnerTag(g.tag));
     if (toWrite.length === 0) {
       // 只有内转账草稿：直接丢弃
       if (groups.length > 0) {
@@ -467,7 +467,7 @@ export default function Dwim() {
     const errors: string[] = [];
     let written = 0;
     for (const g of groups) {
-      if (g.tag === INNER_TAG) {
+      if (isInnerTag(g.tag)) {
         // 内转账是草稿：确认时直接丢弃，不写任何交易
         removed.push(...g.items.map((i) => i.id));
         continue;
@@ -600,7 +600,7 @@ export default function Dwim() {
 
           {groups.map((g) => {
             const rule =
-              g.kind === "spot" && g.tag !== INNER_TAG ? ruleFor(rules, g.total) : undefined;
+              g.kind === "spot" && !isInnerTag(g.tag) ? ruleFor(rules, g.total) : undefined;
             // 项目名由「日期 · tag · 账户 · 池」自动填充，title 必填项天然满足
             const needFields = (rule?.requiredFields ?? []).filter((f) => f !== "title");
             const meta = metaByKey[g.key] ?? EMPTY_META;
@@ -615,11 +615,11 @@ export default function Dwim() {
                     <span className="num text-[11px] text-slate-500">
                       {t("{{n}} 笔 · 合计 {{x}}", { n: g.items.length, x: yuan(g.total) })}
                     </span>
-                    {g.tag === INNER_TAG && <Badge tone="amber">{t("草稿，不写入")}</Badge>}
+                    {isInnerTag(g.tag) && <Badge tone="amber">{t("草稿，不写入")}</Badge>}
                   </div>
                 </div>
 
-                {rule && g.tag !== INNER_TAG && (
+                {rule && !isInnerTag(g.tag) && (
                   <div className="text-[11px] text-slate-500">
                     {t("自动分级：{{l}}", { l: t(rule.label) })}
                   </div>
@@ -648,7 +648,7 @@ export default function Dwim() {
                   ))}
                 </div>
 
-                {g.kind !== "futures" && rule && needFields.length > 0 && g.tag !== INNER_TAG && (
+                {g.kind !== "futures" && rule && needFields.length > 0 && !isInnerTag(g.tag) && (
                   <Card className="space-y-2 border-slate-800 p-3">
                     <div className="text-[11px] text-amber-300">
                       {t("该聚合交易自动进入「{{l}}」，需要补填：", { l: t(rule.label) })}
