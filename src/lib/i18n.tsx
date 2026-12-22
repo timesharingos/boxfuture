@@ -611,6 +611,7 @@ const EN: Record<string, string> = {
   "已更新缓冲行": "Buffered line updated",
   "已加入缓冲（尚未写入账本）": "Added to buffer (not written yet)",
   "确定清空缓冲？不会写入任何交易。": "Clear the buffer? Nothing will be written to the ledger.",
+  "确认清空": "Clear",
   "内转账只是草稿，已丢弃": "Internal-transfer drafts discarded",
   "已写入 {{n}} 笔聚合交易": "Wrote {{n}} aggregated transactions",
 };

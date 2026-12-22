@@ -11,6 +11,7 @@ import {
   Empty,
   Field,
   Input,
+  Modal,
   MoneyInput,
   SectionTitle,
   toast,
@@ -248,6 +249,7 @@ export default function Dwim() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [metaByKey, setMetaByKey] = useState<Record<string, GroupMeta>>({});
   const [busy, setBusy] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const editing = editingId ? items.find((i) => i.id === editingId) : undefined;
 
@@ -353,10 +355,14 @@ export default function Dwim() {
 
   function clearAll() {
     if (items.length === 0) return;
-    if (!window.confirm(t("确定清空缓冲？不会写入任何交易。"))) return;
+    setConfirmClear(true);
+  }
+
+  function doClear() {
     setItems([]);
     setMetaByKey({});
     setEditingId(null);
+    setConfirmClear(false);
   }
 
   function itemLine(it: DwimItem): string {
@@ -670,6 +676,26 @@ export default function Dwim() {
           })}
         </div>
       </div>
+
+      {confirmClear && (
+        <Modal
+          open
+          title={t("清空缓冲")}
+          onClose={() => setConfirmClear(false)}
+          footer={
+            <>
+              <Button onClick={() => setConfirmClear(false)}>{t("取消")}</Button>
+              <Button variant="danger" onClick={doClear}>
+                {t("确认清空")}
+              </Button>
+            </>
+          }
+        >
+          <div className="text-[12px] text-slate-400">
+            {t("确定清空缓冲？不会写入任何交易。")}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
