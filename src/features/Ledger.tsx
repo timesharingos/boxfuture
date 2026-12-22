@@ -31,6 +31,7 @@ import {
   Input,
   MoneyInput,
   Modal,
+  Segmented,
   Select,
   Textarea,
   toast,
@@ -72,6 +73,7 @@ export default function Ledger() {
   const [to, setTo] = useState(month);
   const [accountId, setAccountId] = useState("");
   const [kind, setKind] = useState("all");
+  const [revMode, setRevMode] = useState<"all" | "hide" | "only">("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [grantAccount, setGrantAccount] = useState<{ id: string; name: string } | null>(null);
@@ -88,13 +90,16 @@ export default function Ledger() {
   const accounts = (boot.data?.accounts ?? []).filter((a) => !a.archived);
 
   // 每月「规律预算注入」是展示用的虚拟行，不落库
-  const grantsEnabled = (kind === "all" || kind === "quota_grant") && !search.trim();
+  const grantsEnabled =
+    (kind === "all" || kind === "quota_grant") && !search.trim() && revMode !== "only";
   const grants = useQuotaGrants(from, to, grantsEnabled);
 
   const rows = useMemo<Row[]>(() => {
     const list: Row[] = [];
     if (kind !== "quota_grant") {
       for (const e of events.data ?? []) {
+        if (revMode === "hide" && e.kind === "reversal") continue;
+        if (revMode === "only" && e.kind !== "reversal") continue;
         list.push({ key: e.id, date: e.accrualDate, seq: e.seq, type: "event", event: e });
       }
     }
@@ -111,7 +116,7 @@ export default function Ledger() {
     }
     list.sort((a, b) => (a.date === b.date ? b.seq - a.seq : a.date < b.date ? 1 : -1));
     return list;
-  }, [events.data, grants.data, grantsEnabled, kind]);
+  }, [events.data, grants.data, grantsEnabled, kind, revMode]);
 
   return (
     <div className="space-y-3">
@@ -161,6 +166,17 @@ export default function Ledger() {
             placeholder={t("项目 / 备注 / 理由")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+          />
+        </Field>
+        <Field label={t("冲销")}>
+          <Segmented
+            value={revMode}
+            onChange={setRevMode}
+            options={[
+              { value: "all", label: t("全部") },
+              { value: "hide", label: t("隐藏冲销") },
+              { value: "only", label: t("只显示冲销") },
+            ]}
           />
         </Field>
         <div className="ml-auto text-[11px] text-slate-500">

@@ -103,6 +103,8 @@ const EN: Record<string, string> = {
   "收入": "Income",
   "转账": "Transfer",
   "冲销": "Reversal",
+  "隐藏冲销": "Hide reversals",
+  "只显示冲销": "Reversals only",
   "期初": "Opening",
   "预算注入": "Budget injection",
   "月结": "Month close",
