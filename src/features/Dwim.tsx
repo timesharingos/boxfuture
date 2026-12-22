@@ -99,31 +99,15 @@ function itemDate(it: DwimItem): string {
   return p.accrualDate ?? p.date ?? "";
 }
 
-/** 语义键：凡是会改变语义的字段都进 key，保证只有语义一致的才会聚合。 */
+/** 语义键：只保留会让账本结果不同的字段，宁可拆细也不能合错。 */
 function semKey(it: DwimItem): string {
   const p = it.payload ?? {};
   switch (it.kind) {
     case "spot":
-      return [
-        "spot",
-        it.tag,
-        p.accrualDate,
-        p.accountId,
-        p.pool,
-        p.budgetMonth ?? "",
-        p.tag ?? "auto",
-      ].join("|");
+      // 日期 + 账户 + 池 + 临时 tag + 类型（分级不参与；预算月只在「未来现货」时不同，保留以保证锁月正确）
+      return ["spot", it.tag, p.accrualDate, p.accountId, p.pool, p.budgetMonth ?? ""].join("|");
     case "accrual":
-      return [
-        "accrual",
-        it.tag,
-        p.accrualDate,
-        p.accountId,
-        p.pool,
-        p.budgetMonth ?? "",
-        p.title ?? "",
-        p.reason ?? "",
-      ].join("|");
+      return ["accrual", it.tag, p.accrualDate, p.accountId, p.pool, p.budgetMonth ?? ""].join("|");
     case "transfer":
       return [
         "transfer",
@@ -135,15 +119,7 @@ function semKey(it: DwimItem): string {
         p.toPool,
       ].join("|");
     case "income":
-      return [
-        "income",
-        it.tag,
-        p.date,
-        p.accountId,
-        p.pool,
-        p.incomeKind ?? "",
-        p.title ?? "",
-      ].join("|");
+      return ["income", it.tag, p.date, p.accountId, p.pool, p.incomeKind ?? ""].join("|");
     case "opening":
       return ["opening", it.tag, p.date, p.accountId, p.pool].join("|");
     case "realize":
@@ -387,6 +363,7 @@ export default function Dwim() {
     const p = it.payload ?? {};
     const parts = [yuan(Number(p.amount ?? 0))];
     if (p.title) parts.push(String(p.title));
+    if (p.reason) parts.push(String(p.reason));
     if (p.note) parts.push(String(p.note));
     return parts.join(" ");
   }
