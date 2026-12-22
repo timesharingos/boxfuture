@@ -5,6 +5,7 @@ import type {
   BudgetRow,
   CapacityReport,
   CashReport,
+  StateVersion,
   RealizeReport,  ClosedPeriod,
   CreatedEvent,
   EventDetail,
@@ -49,6 +50,7 @@ export function errorMessage(e: unknown): string {
 
 export const api = {
   bootstrap: () => call<Bootstrap>("bootstrap"),
+  stateVersions: () => call<StateVersion[]>("state_versions"),
   refreshPeriods: () => call<ClosedPeriod[]>("refresh_periods"),
   closeMonth: (month: string) => call<ClosedPeriod>("close_month", { month }),
   reopenMonth: (month: string) => call<void>("reopen_month", { month }),

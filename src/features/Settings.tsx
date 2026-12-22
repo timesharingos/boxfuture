@@ -1,7 +1,7 @@
 import { t } from "../lib/i18n";
 import { useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
-import { useBootstrap, useInvalidateAll } from "../lib/queries";
+import { useBootstrap, useInvalidateAll, useStateVersions } from "../lib/queries";
 import { api, errorMessage } from "../lib/ipc";
 import { fieldLabel, yuan } from "../lib/format";
 import {
@@ -19,6 +19,7 @@ import {
 export default function SettingsPage() {
   const boot = useBootstrap();
   const invalidate = useInvalidateAll();
+  const versions = useStateVersions();
   const [cushion, setCushion] = useState<number | null>(null);
   const [forecast, setForecast] = useState<string | null>(null);
   const [maxMb, setMaxMb] = useState<string | null>(null);
@@ -103,6 +104,40 @@ export default function SettingsPage() {
             </div>
             <div className="pt-1 text-[11px] leading-relaxed text-slate-600">
               {t("备份为 SQLite 快照；附件位于同目录的 attachments 文件夹，需要一并复制。所有交易均为追加式存储，不会物理删除。")}
+            </div>
+          </Card>
+        </div>
+
+        <div>
+          <SectionTitle>{t("数据版本")}</SectionTitle>
+          <Card className="card-pad space-y-2">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[11px] text-slate-500">{t("当前数据版本")}</span>
+              <span className="font-mono text-[12px] text-sky-300">
+                {versions.data?.[0]?.version ?? "—"}
+              </span>
+            </div>
+            <div className="h-px bg-slate-800" />
+            <div className="text-[11px] text-slate-500">{t("迁移历史")}</div>
+            <div className="space-y-1">
+              {(versions.data ?? []).map((v) => (
+                <div
+                  key={v.version}
+                  className="flex items-center justify-between gap-3 text-[11px]"
+                >
+                  <span className="font-mono text-slate-400">{v.version}</span>
+                  <span className="truncate text-slate-600">{v.note ?? ""}</span>
+                  <span className="num shrink-0 text-slate-600">
+                    {v.appliedAt.slice(0, 19).replace("T", " ")}
+                  </span>
+                </div>
+              ))}
+              {(versions.data ?? []).length === 0 && (
+                <div className="text-[11px] text-slate-600">{t("暂无迁移记录")}</div>
+              )}
+            </div>
+            <div className="pt-1 text-[11px] leading-relaxed text-slate-600">
+              {t("stateversion 是数据模型的版本号：每次升级自动迁移并记录一行，升级前会把数据库备份到同目录的 .pre-migration-时间 文件。")}
             </div>
           </Card>
         </div>

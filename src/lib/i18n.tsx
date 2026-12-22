@@ -469,6 +469,12 @@ const EN: Record<string, string> = {
   "单个附件大小上限（MB）": "Attachment size limit (MB)",
   "数据": "Data",
   "数据库位置": "Database location",
+  "数据版本": "Data version",
+  "当前数据版本": "Current data version",
+  "迁移历史": "Migration history",
+  "暂无迁移记录": "No migrations recorded",
+  "stateversion 是数据模型的版本号：每次升级自动迁移并记录一行，升级前会把数据库备份到同目录的 .pre-migration-时间 文件。":
+    "stateversion is the data-model version: each upgrade migrates automatically and records a row, backing up the database to a sibling .pre-migration-<time> file first.",
   "导出备份": "Export backup",
   "备份已导出": "Backup exported",
   "备份为 SQLite 快照；附件位于同目录的 attachments 文件夹，需要一并复制。所有交易均为追加式存储，不会物理删除。":

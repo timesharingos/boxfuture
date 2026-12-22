@@ -319,3 +319,9 @@ export interface RealizeReport {
   ratio: number;
   byAccount: RealizeAccount[];
 }
+
+export interface StateVersion {
+  version: string;
+  appliedAt: string;
+  note: string | null;
+}

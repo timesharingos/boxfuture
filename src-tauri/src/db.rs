@@ -1,28 +1,48 @@
 use crate::domain::{AppError, Res};
 use rusqlite::Connection;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const SCHEMA_VERSION: i64 = 1;
+
+/// 数据模型状态版本：每条状态迁移对应一个版本字符串。
+/// 版本格式：`<发行版本>-<日期>-<变更名>`，例如 `0.4.0-20261222-stateversion`。
+/// 列表必须按时间顺序追加；当前状态 = 最后一条。
+pub struct StateMigration {
+    pub version: &'static str,
+    pub note: &'static str,
+    pub sql: &'static str,
+}
+
+pub const STATE_MIGRATIONS: &[StateMigration] = &[
+    StateMigration {
+        version: "0.4.0-20261222-stateversion",
+        note: "引入 state_version 表，记录数据模型状态版本",
+        sql: include_str!("../migrations/0002_state_version.sql"),
+    },
+];
+
+pub const CURRENT_STATE_VERSION: &str = "0.4.0-20261222-stateversion";
 
 pub fn open(path: &Path) -> Res<Connection> {
     let conn = Connection::open(path)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.pragma_update(None, "synchronous", "NORMAL")?;
-    migrate(&conn)?;
+    migrate(&conn, Some(path))?;
     Ok(conn)
 }
 
 pub fn open_memory() -> Res<Connection> {
     let conn = Connection::open_in_memory()?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
-    migrate(&conn)?;
+    migrate(&conn, None)?;
     Ok(conn)
 }
 
-pub fn migrate(conn: &Connection) -> Res<()> {
+pub fn migrate(conn: &Connection, db_path: Option<&Path>) -> Res<()> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version < 1 {
+    let fresh = version < 1;
+    if fresh {
         conn.execute_batch("BEGIN;")?;
         let result = (|| -> Res<()> {
             conn.execute_batch(include_str!("../migrations/0001_init.sql"))?;
@@ -38,7 +58,104 @@ pub fn migrate(conn: &Connection) -> Res<()> {
             }
         }
     }
+    apply_state_migrations(conn, db_path, fresh)?;
     Ok(())
+}
+
+/// 读取已应用的最新 stateversion（state_version 表不存在时视为最早版本）。
+fn current_state_version(conn: &Connection) -> Res<Option<String>> {
+    let exists: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='state_version'",
+        [],
+        |r| r.get(0),
+    )?;
+    if exists == 0 {
+        return Ok(None);
+    }
+    let v: Option<String> = conn
+        .query_row(
+            "SELECT version FROM state_version ORDER BY id DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .ok();
+    Ok(v)
+}
+
+fn backup_before_migration(conn: &Connection, db_path: &Path) -> Res<PathBuf> {
+    // 先把 WAL 合并进主库，保证备份是完整快照
+    let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    let ts = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let backup = PathBuf::from(format!("{}.pre-migration-{ts}", db_path.display()));
+    std::fs::copy(db_path, &backup)
+        .map_err(|e| AppError::internal(format!("迁移前备份失败：{e}")))?;
+    Ok(backup)
+}
+
+fn apply_state_migrations(conn: &Connection, db_path: Option<&Path>, fresh: bool) -> Res<()> {
+    let current = current_state_version(conn)?;
+    let from = match &current {
+        Some(v) => match STATE_MIGRATIONS.iter().position(|m| m.version == v) {
+            Some(i) => i + 1,
+            None => {
+                return Err(AppError::conflict(format!(
+                    "数据库的数据版本（{v}）比当前程序支持的版本（{CURRENT_STATE_VERSION}）更新，请先升级程序。"
+                )))
+            }
+        },
+        None => 0,
+    };
+    let pending = &STATE_MIGRATIONS[from..];
+    if pending.is_empty() {
+        return Ok(());
+    }
+    // 老库（非新建）升级前先备份；内存库不备份
+    if !fresh {
+        if let Some(path) = db_path {
+            backup_before_migration(conn, path)?;
+        }
+    }
+
+    conn.execute_batch("BEGIN;")?;
+    let result = (|| -> Res<()> {
+        for m in pending {
+            conn.execute_batch(m.sql)?;
+            conn.execute(
+                "INSERT INTO state_version(version, applied_at, note) VALUES (?,?,?)",
+                rusqlite::params![m.version, crate::domain::now_iso(), m.note],
+            )?;
+        }
+        Ok(())
+    })();
+    match result {
+        Ok(()) => conn.execute_batch("COMMIT;")?,
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK;");
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+/// 当前 stateversion（供前端展示）。
+pub fn state_versions(conn: &Connection) -> Res<Vec<(String, String, Option<String>)>> {
+    let exists: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='state_version'",
+        [],
+        |r| r.get(0),
+    )?;
+    if exists == 0 {
+        return Ok(Vec::new());
+    }
+    let mut stmt = conn.prepare(
+        "SELECT version, applied_at, note FROM state_version ORDER BY id DESC",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
 }
 
 fn seed(conn: &Connection) -> Res<()> {

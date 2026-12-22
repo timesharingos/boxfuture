@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./ipc";
-import type { Bootstrap } from "./types";
+import type { Bootstrap, StateVersion } from "./types";
 
 export function useBootstrap() {
   return useQuery<Bootstrap>({
@@ -115,4 +115,11 @@ export function useInvalidateAll() {
   return () => {
     qc.invalidateQueries();
   };
+}
+
+export function useStateVersions() {
+  return useQuery<StateVersion[]>({
+    queryKey: ["state-versions"],
+    queryFn: api.stateVersions,
+  });
 }

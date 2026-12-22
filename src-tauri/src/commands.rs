@@ -532,3 +532,24 @@ pub fn backup_database(state: State<'_, AppState>, dest: String) -> Res<String> 
     conn.execute("VACUUM INTO ?1", [dest_path.to_string_lossy().to_string()])?;
     Ok(dest)
 }
+
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct StateVersionView {
+    pub version: String,
+    pub applied_at: String,
+    pub note: Option<String>,
+}
+
+#[tauri::command]
+pub fn state_versions(state: State<'_, AppState>) -> Res<Vec<StateVersionView>> {
+    let conn = state.db.lock().unwrap();
+    Ok(db::state_versions(&conn)?
+        .into_iter()
+        .map(|(version, applied_at, note)| StateVersionView {
+            version,
+            applied_at,
+            note,
+        })
+        .collect())
+}
