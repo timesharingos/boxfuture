@@ -24,12 +24,25 @@ pub const STATE_MIGRATIONS: &[StateMigration] = &[
         note: "引入通行证（pass）与计提实例（pass_occurrence）表",
         sql: include_str!("../migrations/0003_pass.sql"),
     },
+    StateMigration {
+        version: "0.5.0-20261222-mail",
+        note: "引入邮件同步暂存（mail_message / mail_item）、提醒与后台状态表",
+        sql: include_str!("../migrations/0004_mail.sql"),
+    },
+    StateMigration {
+        version: "0.5.0-20261222-mail-claim",
+        note: "邮件提醒占位增加 claim_token（重建 mail_reminder，兼容已应用旧 0004 的库）",
+        sql: include_str!("../migrations/0005_mail_claim.sql"),
+    },
 ];
 
-pub const CURRENT_STATE_VERSION: &str = "0.4.0-20261222-pass";
+pub const CURRENT_STATE_VERSION: &str = "0.5.0-20261222-mail-claim";
 
 pub fn open(path: &Path) -> Res<Connection> {
     let conn = Connection::open(path)?;
+    // The mail worker/ticker/sync commands use their own connections; wait briefly for a
+    // competing writer instead of failing immediately with "database is locked".
+    conn.busy_timeout(std::time::Duration::from_secs(5))?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.pragma_update(None, "synchronous", "NORMAL")?;

@@ -585,3 +585,69 @@ pub fn delete_pass(state: State<'_, AppState>, id: i64) -> Res<()> {
     let book = Book::new(&conn);
     book.tx(|| book.delete_pass(id))
 }
+
+// ---------------------------------------------------------------------------
+// Mail reminders & email sync
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub fn mail_status(state: State<'_, AppState>) -> Res<crate::mail::MailStatusView> {
+    let conn = state.db.lock().unwrap();
+    crate::mail::status(&conn, &state.data_dir)
+}
+
+#[tauri::command]
+pub fn save_mail_settings(
+    state: State<'_, AppState>,
+    input: crate::mail::MailSettingsInput,
+) -> Res<crate::mail::MailStatusView> {
+    let _mail = state.mail_lock.lock().unwrap();
+    let conn = state.db.lock().unwrap();
+    crate::mail::save_settings(&conn, &state.data_dir, input)
+}
+
+/// Network operations run on the blocking thread pool and on a separate SQLite connection,
+/// so a slow SMTP/IMAP exchange never holds the app's main DB mutex or freezes other pages.
+#[tauri::command(async)]
+pub fn send_test_mail(state: State<'_, AppState>) -> Res<String> {
+    let _mail = state.mail_lock.lock().unwrap();
+    let conn = db::open(&state.db_path)?;
+    crate::mail::send_test_mail(&conn, &state.data_dir)
+}
+
+#[tauri::command(async)]
+pub fn sync_mail(state: State<'_, AppState>) -> Res<crate::mail::MailSyncResult> {
+    let _mail = state.mail_lock.lock().unwrap();
+    let conn = db::open(&state.db_path)?;
+    crate::mail::sync_mail(&conn, &state.data_dir)
+}
+
+#[tauri::command]
+pub fn mail_ack(state: State<'_, AppState>, ids: Vec<String>) -> Res<u64> {
+    let conn = state.db.lock().unwrap();
+    crate::mail::ack_items(&conn, &ids)
+}
+
+#[tauri::command(async)]
+pub fn set_mail_background(
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Res<crate::mail::MailBackgroundResult> {
+    // Do not hold the DB lock while waiting for a possible UAC confirmation.
+    let data_dir = state.data_dir.clone();
+    crate::mail::task::set_enabled(enabled, &data_dir).map_err(|e| AppError::new("mail_task", e))?;
+    let conn = state.db.lock().unwrap();
+    db::set_setting(
+        &conn,
+        "mail_background_installed",
+        if enabled { "1" } else { "0" },
+    )?;
+    Ok(crate::mail::MailBackgroundResult {
+        installed: enabled,
+        message: if enabled {
+            "后台提醒已启用：Windows 计划任务每 5 分钟检查一次".into()
+        } else {
+            "后台提醒已关闭".into()
+        },
+    })
+}

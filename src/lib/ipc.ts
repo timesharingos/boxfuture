@@ -13,6 +13,10 @@ import type {
   EventView,
   ForwardRow,
   HabitReport,
+  MailBackgroundResult,
+  MailSettingsInput,
+  MailStatusView,
+  MailSyncResult,
   Obligation,
   OrderLineInput,
   PnlReport,
@@ -148,6 +152,16 @@ export const api = {
     }),
   openAttachment: (storedName: string) => call<void>("open_attachment", { storedName }),
   backupDatabase: (dest: string) => call<string>("backup_database", { dest }),
+
+  // 邮件提醒与同步
+  mailStatus: () => call<MailStatusView>("mail_status"),
+  saveMailSettings: (input: MailSettingsInput) =>
+    call<MailStatusView>("save_mail_settings", { input }),
+  sendTestMail: () => call<string>("send_test_mail"),
+  syncMail: () => call<MailSyncResult>("sync_mail"),
+  mailAck: (ids: string[]) => call<number>("mail_ack", { ids }),
+  setMailBackground: (enabled: boolean) =>
+    call<MailBackgroundResult>("set_mail_background", { enabled }),
 };
 
 export type { OrderLineInput, Pool };

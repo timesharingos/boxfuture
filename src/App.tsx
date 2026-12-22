@@ -12,6 +12,7 @@ import Budget from "./features/Budget";
 import Future from "./features/Future";
 import Passes from "./features/Passes";
 import Dwim from "./features/Dwim";
+import Mail from "./features/Mail";
 import Accounts from "./features/Accounts";
 import Reports from "./features/Reports";
 import SettingsPage from "./features/Settings";
@@ -52,6 +53,11 @@ const NAV = [
     to: "/dwim",
     label: "聚合录入",
     icon: "M4 6h16M4 12h10M4 18h7",
+  },
+  {
+    to: "/mail",
+    label: "邮件",
+    icon: "M4 6h16v12H4zM4 7l8 6 8-6",
   },
   {
     to: "/accounts",
@@ -202,6 +208,7 @@ export default function App() {
               <Route path="/future" element={<Future />} />
               <Route path="/passes" element={<Passes />} />
               <Route path="/dwim" element={<Dwim />} />
+              <Route path="/mail" element={<Mail />} />
               <Route path="/accounts" element={<Accounts />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/settings" element={<SettingsPage />} />

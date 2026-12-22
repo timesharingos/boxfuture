@@ -341,3 +341,110 @@ export interface PassView {
   occurrencesThisMonth: number;
   totalThisMonth: number;
 }
+
+// ---------------------------------------------------------------------------
+// 邮件提醒与同步
+// ---------------------------------------------------------------------------
+
+export interface MailReminderView {
+  date: string;
+  kind: string;
+  status: string;
+  attempts: number;
+  lastAttemptAt: string | null;
+  sentAt: string | null;
+  error: string | null;
+}
+
+export interface MailMessageView {
+  id: number;
+  subject: string;
+  fromAddr: string;
+  sentAt: string | null;
+  status: string;
+  error: string | null;
+  itemCount: number;
+  fetchedAt: string;
+}
+
+export interface MailStatusView {
+  configured: boolean;
+  passwordSet: boolean;
+  address: string;
+  login: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecurity: string;
+  imapHost: string;
+  imapPort: number;
+  imapSecurity: string;
+  allowedSenders: string;
+  token: string;
+  reminderEnabled: boolean;
+  reminderTime: string;
+  reminderAccount: string;
+  reminderPool: string;
+  reminderTag: string;
+  reminderCatchup: boolean;
+  backgroundInstalled: boolean;
+  reminderSince: string | null;
+  lastWorkerAt: string | null;
+  lastWorkerError: string | null;
+  lastSyncAt: string | null;
+  lastSyncError: string | null;
+  pendingCount: number;
+  reminders: MailReminderView[];
+  messages: MailMessageView[];
+}
+
+export type MailSecurity = "ssl" | "starttls" | "none";
+
+export interface MailSettingsInput {
+  address: string;
+  login: string;
+  password?: string | null;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecurity: MailSecurity;
+  imapHost: string;
+  imapPort: number;
+  imapSecurity: MailSecurity;
+  allowedSenders: string;
+  token: string;
+  reminderEnabled: boolean;
+  reminderTime: string;
+  reminderAccount: string;
+  reminderPool: "recurring" | "oneoff";
+  reminderTag: string;
+  reminderCatchup: boolean;
+}
+
+export interface MailItemView {
+  id: string;
+  kind: string;
+  tag: string;
+  payload: Record<string, unknown>;
+  sentAt: string | null;
+  subject: string;
+}
+
+export interface MailSyncMessageView {
+  subject: string;
+  sentAt: string | null;
+  status: string;
+  itemCount: number;
+  error: string | null;
+}
+
+export interface MailSyncResult {
+  scanned: number;
+  matched: number;
+  messages: MailSyncMessageView[];
+  items: MailItemView[];
+  error: string | null;
+}
+
+export interface MailBackgroundResult {
+  installed: boolean;
+  message: string;
+}

@@ -614,6 +614,200 @@ const EN: Record<string, string> = {
   "确认清空": "Clear",
   "内转账只是草稿，已丢弃": "Internal-transfer drafts discarded",
   "已写入 {{n}} 笔聚合交易": "Wrote {{n}} aggregated transactions",
+
+  // 邮件（提醒与同步）
+  "邮件": "Mail",
+  "邮件提醒与同步": "Mail reminders & sync",
+  "通过邮件回复记账、每天定时提醒记账；解析出的记录只会先进入「聚合录入」的本地缓冲，确认入库后才会写入账本，不会自动记账。":
+    "Record entries by replying to email and get a daily reminder to log them; parsed records only go into the Aggregate Entry local buffer and reach the ledger only after you confirm — nothing is booked automatically.",
+  "邮箱连接": "Mailbox connection",
+  "邮箱地址": "Email address",
+  "用于发件与接收回复，也是默认的登录用户名":
+    "Used as the sender and reply recipient, and as the default login name",
+  "登录用户名": "Login username",
+  "留空则使用邮箱地址": "Leave empty to use the email address",
+  "默认同邮箱地址": "Defaults to the email address",
+  "密码 / 授权码": "Password / app password",
+  "已保存；留空表示不修改": "Saved; leave empty to keep it",
+  "尚未保存密码": "No password saved yet",
+  "已保存，留空不修改": "Saved — leave empty to keep",
+  "请输入授权码": "Enter app password",
+  "请使用邮箱设置里的「客户端授权码 / 应用专用密码」（QQ、163、Gmail 等），不要填写网页登录密码。":
+    "Use the “client authorization code / app-specific password” from your mail provider settings (QQ, 163, Gmail, etc.) — not your web login password.",
+  "服务商预设": "Provider preset",
+  "选择后自动填入 SMTP / IMAP 配置；输入邮箱地址也会尝试自动识别（仅补充空字段，不覆盖已填写的内容）":
+    "Fills in the SMTP / IMAP settings automatically; the email address is also auto-detected (only empty fields are filled, existing values are kept)",
+  "163 邮箱": "163 Mail",
+  "QQ 邮箱": "QQ Mail",
+  "Gmail": "Gmail",
+  "自定义": "Custom",
+  "SMTP 服务器": "SMTP server",
+  "IMAP 服务器": "IMAP server",
+  "端口": "Port",
+  "安全方式": "Security",
+  "不加密": "None (plain)",
+  "SSL/TLS": "SSL/TLS",
+  "STARTTLS": "STARTTLS",
+  "允许的发件人": "Allowed senders",
+  "多个地址用逗号分隔；留空则只接受邮箱自身地址。只有白名单发件人的邮件会被处理。":
+    "Comma-separated addresses; leave empty to accept only the mailbox itself. Only mail from these senders is processed.",
+  "如：me@example.com, other@example.com": "e.g. me@example.com, other@example.com",
+  "主题验证 token（可选）": "Subject verification token (optional)",
+  "只允许字母、数字、_ 和 -（最多 64 个字符，区分大小写）；设置后主题前缀必须为 [BF1:token]，提醒邮件会自动带上；留空则主题以 [BF1] 开头即可（不校验 token）。":
+    "Only letters, digits, _ and - are allowed (up to 64 characters, case-sensitive). When set, the subject prefix must be [BF1:token] and reminder emails include it automatically; leave empty to accept [BF1] alone (no token check).",
+  "保存设置": "Save settings",
+  "发送中…": "Sending…",
+  "发送测试邮件": "Send test email",
+  "测试邮件使用已保存的设置；直接回复它即可记账。":
+    "The test email uses the saved settings; reply to it to record an entry.",
+  "请填写邮箱地址": "Enter an email address",
+  "邮箱地址格式不正确": "Invalid email address",
+  "请填写 SMTP 服务器": "Enter the SMTP server",
+  "请填写 IMAP 服务器": "Enter the IMAP server",
+  "SMTP 端口必须是 1–65535 的整数": "SMTP port must be an integer between 1 and 65535",
+  "IMAP 端口必须是 1–65535 的整数": "IMAP port must be an integer between 1 and 65535",
+  "验证 token 只能包含字母、数字、_ 和 -，最多 64 个字符":
+    "The verification token may only contain letters, digits, _ and - (up to 64 characters)",
+  "请填写邮箱密码/授权码": "Enter the mailbox password / app password",
+  "提醒时间格式应为 HH:MM": "Reminder time must be HH:MM",
+  "邮件设置已保存": "Mail settings saved",
+  "请先保存邮箱设置，再发送测试邮件": "Save the mail settings first, then send a test email",
+  "测试邮件已发送到你的邮箱，可直接回复它记账":
+    "Test email sent to your mailbox — reply to it to record an entry",
+  "提醒设置": "Reminder settings",
+  "启用每日邮件提醒": "Enable daily email reminder",
+  "提醒时间": "Reminder time",
+  "默认 21:00；每天最多一封": "Defaults to 21:00; at most one per day",
+  "默认账户": "Default account",
+  "留空 = 第一个可用账户": "Empty = first available account",
+  "第一个可用账户（默认）": "First available account (default)",
+  "默认预算池": "Default pool",
+  "默认临时 tag": "Default temporary tag",
+  "提醒邮件与未写 tag 的邮件记录使用": "Used by reminder emails and mail records without a tag",
+  "未分类": "Uncategorized",
+  "补发昨天错过的提醒": "Catch up yesterday's missed reminder",
+  "应用或后台未在提醒时间运行时，下次启动会补发昨天；不补发更早的，启用当天也不补发昨天。":
+    "If the app or background task wasn't running at the reminder time, yesterday's reminder is sent on the next launch; earlier days and the enable day itself are not caught up.",
+  "只统计真实录入（手动记账或邮件审批入账）；通行证自动计提与月结不算记录。":
+    "Only real entries count (manual or approved from mail); pass auto-accruals and month closes do not.",
+  "已结账月份不提醒；每天最多一封提醒。": "Closed months are never reminded; at most one reminder per day.",
+  "启用后，如果今天已过提醒时间且今天还没有记录，可能会立即发送今天的提醒。":
+    "After enabling, if today's reminder time has passed and there is no entry today, today's reminder may be sent immediately.",
+  "提醒邮件的主题本身就是可回复的记账模板，直接回复即可。":
+    "The reminder subject is itself a reply-ready template — just reply to it.",
+  "修改提醒设置后需点「保存设置」生效（与邮箱连接一起保存）。":
+    "After changing reminder settings, click “Save settings” to apply them (saved together with the mailbox connection).",
+  "还没有可用账户：启用提醒前请先到「账户」页创建账户。":
+    "No available account yet: create one on the Accounts page before enabling reminders.",
+  "后台提醒": "Background reminders",
+  "已启用": "Enabled",
+  "未启用": "Disabled",
+  "最近后台检查": "Last background check",
+  "提醒起始日": "Reminders since",
+  "启用每日提醒的日期；早于该日不提醒、不补发":
+    "The day the daily reminder was enabled; earlier days are neither reminded nor caught up",
+  "处理中…": "Working…",
+  "启用后台提醒": "Enable background reminders",
+  "关闭后台提醒": "Disable background reminders",
+  "已启用后台提醒": "Background reminders enabled",
+  "已关闭后台提醒": "Background reminders disabled",
+  "后台开关立即生效，无需点「保存设置」。":
+    "The background toggle takes effect immediately — no need to click “Save settings”.",
+  "会注册 Windows 计划任务 boxfuture-mail，每 5 分钟检查一次；关闭应用后仍可发送提醒。":
+    "Registers the Windows scheduled task boxfuture-mail, which checks every 5 minutes; it can still send reminders after the app closes.",
+  "首次启用或权限不足时可能弹出管理员 (UAC) 确认；取消则保持原状态。":
+    "The first enable, or insufficient privileges, may prompt for administrator (UAC) approval; cancelling keeps the previous state.",
+  "是否发送提醒由「启用每日邮件提醒」控制；未启用后台提醒时，只有应用运行时才会检查提醒。":
+    "Whether a reminder is sent is controlled by “Enable daily email reminder”; without background reminders, it is only checked while the app is running.",
+  "任务会指向当前程序与数据目录，移动程序后需重新开启或更新。":
+    "The task points at the current executable and data directory, so re-enable or update it after moving the app.",
+  "请先保存邮箱设置，后台任务才能实际发送提醒。":
+    "Save the mail settings first so the background task can actually send reminders.",
+  "同步与状态": "Sync & status",
+  "已配置": "Configured",
+  "未配置": "Not configured",
+  "后台提醒已启用": "Background reminders on",
+  "后台提醒未启用": "Background reminders off",
+  "待拉入 {{n}} 笔": "{{n}} pending",
+  "尚未保存邮箱设置：先保存左侧连接信息，保存后即可同步邮件与接收提醒。":
+    "Mailbox not saved yet: save the connection settings on the left to sync mail and receive reminders.",
+  "上次同步": "Last sync",
+  "上次后台检查": "Last background check",
+  "同步邮件并拉入 DWIM": "Sync mail into Aggregate Entry",
+  "去聚合录入": "Go to Aggregate Entry",
+  "保存邮箱设置后即可同步。": "Save the mail settings to enable syncing.",
+  "同步只把邮件里的待定记录加入「聚合录入」的本地缓冲，不会写账本；还要在聚合录入里点「确认入库」才会写入。":
+    "Syncing only adds pending mail records to the Aggregate Entry local buffer — nothing is written to the ledger until you click “Confirm & write” there.",
+  "扫描 {{s}} 封 · 匹配 {{m}} 封": "Scanned {{s}} · matched {{m}}",
+  "新增 {{n}} 笔待定记录": "{{n}} new pending records",
+  "缓冲现有 {{n}} 笔": "{{n}} in buffer",
+  "以下邮件处理失败或部分失败：": "These messages failed or partially failed:",
+  "新增记录已进入聚合录入缓冲；请点「去聚合录入」检查并确认入库。":
+    "New records are in the Aggregate Entry buffer; click “Go to Aggregate Entry” to review and confirm them.",
+  "最近提醒": "Recent reminders",
+  "暂无提醒记录": "No reminders yet",
+  "启用每日提醒后，到点发送的提醒会显示在这里":
+    "Reminders sent after enabling the daily reminder appear here",
+  "已尝试 {{n}} 次": "{{n}} attempt(s)",
+  "最近邮件": "Recent mail",
+  "暂无邮件记录": "No mail yet",
+  "同步或回复提醒邮件后会显示在这里": "Synced mail and replies to reminders appear here",
+  "{{n}} 条记录": "{{n}} record(s)",
+  "来自 {{a}}": "From {{a}}",
+  "协议速查": "Protocol cheat sheet",
+  "在邮件主题、正文或 json / csv 附件里写下记录即可；只处理白名单发件人的邮件。提醒邮件的主题本身就是可回复的模板：直接回复即可记账，改主题里的 date / account / pool / tag 即可调整归属。完整规则见 README 与 docs/email-api.md。":
+    "Write records in the subject, body, or a json / csv attachment; only mail from allowed senders is processed. The reminder subject is a reply-ready template: just reply to record an entry, and edit date / account / pool / tag in the subject to change attribution. See README and docs/email-api.md for the full rules.",
+  "主题（date / account / pool / tag 等字段）": "Subject (date / account / pool / tag fields)",
+  "设置了 token 后主题必须带 [BF1:<token>]：": "When a token is set, the subject must include [BF1:<token>]:",
+  "主题也可以只带金额，例如：": "The subject can carry just an amount, e.g.:",
+  "正文（每行一笔：金额 项目，可用 | 追加备注）":
+    "Body (one entry per line: amount item, with an optional | note)",
+  "CSV 附件": "CSV attachment",
+  "JSON 附件": "JSON attachment",
+  "回复邮件时带 Re: 前缀也能识别；回复提醒时请把内容写在最上方（原邮件引用 / ---- 分隔线之前，之后的内容不会被解析）。":
+    "Replies with a Re: prefix are recognised too; when replying to a reminder, write at the very top (above the quoted original / the ---- separator; anything after it is not parsed).",
+  "日期缺省时使用邮件的发送日期（本地时区）；同一天多封邮件逐封处理，进入缓冲后按发送时间排序。":
+    "A missing date defaults to the email's sent date (local time); multiple emails on the same day are handled individually and buffered records are sorted by send time.",
+  "正文行只识别金额、项目、备注；日期、账户、池、tag 取自主题。":
+    "Body lines only carry amount, item and note; date, account, pool and tag come from the subject.",
+  "主题里的字段作为默认值；CSV / JSON 行可用 kind、date、account、tag 等字段覆盖对应字段。":
+    "Subject fields act as defaults; CSV / JSON rows can override individual fields such as kind, date, account and tag.",
+  "仅读取 json / csv 附件，其他附件会被忽略；期货订单仅支持 JSON（含 lines）。":
+    "Only json / csv attachments are read; other attachments are ignored. Futures orders are supported only as JSON (with lines).",
+  "首次同步只扫描最近 7 天的 INBOX，之后按 UID 增量；已读邮件也会处理，只读不会标已读或删除。":
+    "The first sync scans only the last 7 days of INBOX, then processes new UIDs incrementally; read mail is processed too and the mailbox is never marked read, moved or deleted.",
+  "解析出的记录只进入聚合录入缓冲，仍需「确认入库」才写账本。":
+    "Parsed records only enter the Aggregate Entry buffer and still need “Confirm & write” to reach the ledger.",
+  "完整字段表与限制见 README 与 docs/email-api.md。":
+    "See README and docs/email-api.md for the full field table and limits.",
+  "读取邮件设置失败": "Failed to load mail settings",
+  "今天": "Today",
+  "补发": "Catch-up",
+  "发送中": "Sending",
+  "已发送": "Sent",
+  "成功": "Success",
+  "失败": "Failed",
+  "部分失败": "Partially failed",
+  "（无主题）": "(no subject)",
+  "复制": "Copy",
+  "已复制": "Copied",
+  "复制失败，请手动选择文本复制": "Copy failed — please select the text and copy it manually",
+  "已从邮件拉入 {{n}} 笔记录（尚未写入账本）": "Pulled {{n}} records from mail (not written to the ledger yet)",
+  "没有新的邮件记录": "No new mail records",
+  "记录已拉入缓冲，但标记邮件已导入失败：{{e}}":
+    "Records were added to the buffer, but marking the mail as imported failed: {{e}}",
+  "邮件同步拉入的待定记录也会进入这个缓冲；同样只有点「确认入库」才会写入账本，不会自动记账。":
+    "Pending records pulled from mail also land in this buffer; nothing is written to the ledger until you click “Confirm & write”.",
+  "同步中…": "Syncing…",
+  "同步邮件": "Sync mail",
+  "部分邮件未能处理": "Some mail could not be processed",
+  "已从邮件拉入 {{n}} 笔记录（尚未写入账本）；另有 {{m}} 封邮件处理失败或部分失败：":
+    "Pulled {{n}} records from mail (not written to the ledger yet); {{m}} message(s) failed or partially failed:",
+  "有 {{m}} 封邮件处理失败或部分失败：": "{{m}} message(s) failed or partially failed:",
+  "已解析出的记录会保留在缓冲中；失败邮件请根据错误信息修正后重新发送。":
+    "Records that could be parsed stay in the buffer; fix the failed mail based on the error and send it again.",
+  "写入本地缓冲失败：{{e}}": "Failed to write the local buffer: {{e}}",
+  "写入邮件拉入记录失败：{{e}}": "Failed to record the mail-import tombstones: {{e}}",
 };
 
 function detectLang(): Lang {

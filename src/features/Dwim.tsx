@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useBootstrap, useInvalidateAll } from "../lib/queries";
 import { api, errorMessage } from "../lib/ipc";
 import { yuan } from "../lib/format";
-import type { TagRuleView } from "../lib/types";
+import { formatMailTime, loadDwimItems, pullMailIntoDwim, saveDwimItems } from "../lib/mail";
+import type { DwimItem } from "../lib/mail";
+import type { MailSyncMessageView, TagRuleView } from "../lib/types";
 import {
   Badge,
   Button,
@@ -29,7 +31,7 @@ import {
 
 type DwimKind = "spot" | "futures" | "accrual" | "transfer" | "income" | "opening" | "realize";
 
-const KIND_LABEL: Record<DwimKind, string> = {
+const KIND_LABEL: Record<string, string> = {
   spot: "现货",
   futures: "期货",
   accrual: "计提",
@@ -43,18 +45,10 @@ const KINDS: DwimKind[] = ["spot", "futures", "accrual", "transfer", "income", "
 
 const INNER_TAG = "内转账";
 const isInnerTag = (tag: string) => tag.trim() === INNER_TAG;
-const LS_KEY = "boxfuture.dwim.v1";
-
-interface DwimItem {
-  id: string;
-  kind: DwimKind;
-  tag: string;
-  payload: Record<string, any>;
-}
 
 interface Group {
   key: string;
-  kind: DwimKind;
+  kind: string;
   tag: string;
   date: string;
   items: DwimItem[];
@@ -81,29 +75,54 @@ const EMPTY_META: GroupMeta = {
   purpose: "",
 };
 
+/** 组内 item payload 中第一个 trim 后非空的字符串。 */
+function firstTextValue(items: DwimItem[], key: string): string {
+  for (const it of items) {
+    const v = (it.payload ?? {})[key];
+    if (typeof v === "string" && v.trim() !== "") return v.trim();
+  }
+  return "";
+}
+
+/** 组内 item payload 中第一个 > 0 的有限数字（兼容数字字符串）。 */
+function firstPositiveNumber(items: DwimItem[], key: string): number {
+  for (const it of items) {
+    const v = (it.payload ?? {})[key];
+    const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : 0;
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return 0;
+}
+
+/**
+ * 从组内 item 的 payload 预填 spot 分级元数据：每个字段取第一个非空值。
+ * 邮件记录可能自带 reason/urgency/marketPrice/...；用户一旦在界面上改过
+ * （写入 metaByKey）仍以 metaByKey 为准。
+ */
+function metaFromItems(items: DwimItem[]): GroupMeta {
+  return {
+    reason: firstTextValue(items, "reason"),
+    urgency: firstTextValue(items, "urgency"),
+    marketPrice: firstPositiveNumber(items, "marketPrice"),
+    expectedEffect: firstTextValue(items, "expectedEffect"),
+    usageMonths: firstPositiveNumber(items, "usageMonths"),
+    necessity: firstTextValue(items, "necessity"),
+    purpose: firstTextValue(items, "purpose"),
+  };
+}
+
 function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function loadItems(): DwimItem[] {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return [];
-    const v = JSON.parse(raw);
-    return Array.isArray(v) ? v : [];
-  } catch {
-    return [];
-  }
-}
-
 function itemDate(it: DwimItem): string {
-  const p = it.payload ?? {};
+  const p = (it.payload ?? {}) as Record<string, any>;
   return p.accrualDate ?? p.date ?? "";
 }
 
 /** 语义键：只保留会让账本结果不同的字段，宁可拆细也不能合错。 */
 function semKey(it: DwimItem): string {
-  const p = it.payload ?? {};
+  const p = (it.payload ?? {}) as Record<string, any>;
   switch (it.kind) {
     case "spot":
       // 日期 + 账户 + 池 + 临时 tag + 类型（分级不参与；预算月只在「未来现货」时不同，保留以保证锁月正确）
@@ -235,12 +254,12 @@ export default function Dwim() {
   const accounts = (boot.data?.accounts ?? []).filter((a) => !a.archived);
   const rules = boot.data?.tagRules ?? [];
 
-  const [items, setItems] = useState<DwimItem[]>(() => loadItems());
+  const [items, setItems] = useState<DwimItem[]>(() => loadDwimItems());
   useEffect(() => {
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify(items));
+      saveDwimItems(items);
     } catch {
-      // ignore
+      // 本地存储不可用时保持旧行为：界面仍可编辑，但不落盘（确认入库/同步会另行报错）
     }
   }, [items]);
 
@@ -249,7 +268,13 @@ export default function Dwim() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [metaByKey, setMetaByKey] = useState<Record<string, GroupMeta>>({});
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [mailIssue, setMailIssue] = useState<{
+    items: MailSyncMessageView[];
+    added: number;
+    syncError?: string;
+  } | null>(null);
 
   const editing = editingId ? items.find((i) => i.id === editingId) : undefined;
 
@@ -287,7 +312,7 @@ export default function Dwim() {
   }
 
   function describe(g: Group): string {
-    const p = g.items[0].payload ?? {};
+    const p = (g.items[0].payload ?? {}) as Record<string, any>;
     const pool = t(p.pool === "oneoff" || p.fromPool === "oneoff" ? "一次性" : "规律");
     if (g.kind === "transfer") {
       const from = accountName(p.fromAccountId);
@@ -337,7 +362,7 @@ export default function Dwim() {
 
   function startEdit(it: DwimItem) {
     setEditingId(it.id);
-    setTab(it.kind);
+    setTab((KINDS as string[]).includes(it.kind) ? (it.kind as DwimKind) : "spot");
     setTagInput(it.tag);
   }
 
@@ -366,7 +391,7 @@ export default function Dwim() {
   }
 
   function itemLine(it: DwimItem): string {
-    const p = it.payload ?? {};
+    const p = (it.payload ?? {}) as Record<string, any>;
     const parts = [yuan(Number(p.amount ?? 0))];
     if (p.title) parts.push(String(p.title));
     if (p.reason) parts.push(String(p.reason));
@@ -374,13 +399,18 @@ export default function Dwim() {
     return parts.join(" ");
   }
 
+  function itemTitle(it: DwimItem): string {
+    const p = (it.payload ?? {}) as Record<string, any>;
+    return p.note || p.title || "—";
+  }
+
   async function writeGroup(g: Group) {
-    const p = g.items[0].payload ?? {};
+    const p = (g.items[0].payload ?? {}) as Record<string, any>;
     const desc = describe(g);
     const noteText = g.items.map(itemLine).join("\n");
     switch (g.kind) {
       case "spot": {
-        const meta = metaByKey[g.key] ?? EMPTY_META;
+        const meta = metaByKey[g.key] ?? metaFromItems(g.items);
         await api.createSpot({
           accountId: p.accountId,
           amount: g.total,
@@ -506,6 +536,40 @@ export default function Dwim() {
     }
   }
 
+  async function syncMail() {
+    if (syncing) return;
+    setSyncing(true);
+    setMailIssue(null);
+    try {
+      const res = await pullMailIntoDwim();
+      // pullMailIntoDwim 已把合并结果写回 localStorage；从缓冲重新加载，保留用户未确认的条目
+      setItems(loadDwimItems());
+      const failed = (res.sync.messages ?? []).filter((m) => !!m.error);
+      if (res.sync.error) toast(res.sync.error, "error");
+      if (failed.length > 0) {
+        setMailIssue({ items: failed, added: res.added, syncError: res.sync.error ?? undefined });
+      } else if (!res.sync.error) {
+        if (res.added > 0) {
+          toast(t("已从邮件拉入 {{n}} 笔记录（尚未写入账本）", { n: res.added }), "success");
+        } else {
+          toast(t("没有新的邮件记录"), "info");
+        }
+      }
+      if (res.ackError) {
+        toast(
+          t("记录已拉入缓冲，但标记邮件已导入失败：{{e}}", { e: res.ackError }),
+          "error",
+        );
+      }
+      // 刷新邮件待处理数（没有写账本，但后端 pending 状态已变化）
+      invalidate();
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   const form =
     tab === "spot" ? (
       <SpotForm accounts={accounts} rules={rules} />
@@ -525,8 +589,13 @@ export default function Dwim() {
 
   return (
     <div className="space-y-4">
-      <div className="text-[12px] leading-relaxed text-slate-400">
-        {t("聚合录入：按正常方式逐条录入并打一个临时 tag，提交只进入缓冲、不写库；相同语义（类型 / 日期 / 临时 tag / 账户 / 池等）的缓冲行会实时聚合。确认后才会写成正式交易：项目描述为「日期 · tag · 账户 · 池」，原始明细进备注。")}
+      <div className="space-y-1 text-[12px] leading-relaxed text-slate-400">
+        <div>
+          {t("聚合录入：按正常方式逐条录入并打一个临时 tag，提交只进入缓冲、不写库；相同语义（类型 / 日期 / 临时 tag / 账户 / 池等）的缓冲行会实时聚合。确认后才会写成正式交易：项目描述为「日期 · tag · 账户 · 池」，原始明细进备注。")}
+        </div>
+        <div className="text-slate-500">
+          {t("邮件同步拉入的待定记录也会进入这个缓冲；同样只有点「确认入库」才会写入账本，不会自动记账。")}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -583,15 +652,23 @@ export default function Dwim() {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <SectionTitle>{t("缓冲 · 实时聚合")}</SectionTitle>
-            <div className="flex gap-2">
-              <Button size="sm" variant="ghost" onClick={clearAll} disabled={items.length === 0}>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="default" onClick={syncMail} disabled={syncing || busy}>
+                {syncing ? t("同步中…") : t("同步邮件")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={clearAll}
+                disabled={syncing || items.length === 0}
+              >
                 {t("清空缓冲")}
               </Button>
               <Button
                 size="sm"
                 variant="primary"
                 onClick={confirmAll}
-                disabled={busy || items.length === 0}
+                disabled={busy || syncing || items.length === 0}
               >
                 {busy ? t("保存中…") : t("确认入库")}
               </Button>
@@ -609,12 +686,13 @@ export default function Dwim() {
               g.kind === "spot" && !isInnerTag(g.tag) ? ruleFor(rules, g.total) : undefined;
             // 项目名由「日期 · tag · 账户 · 池」自动填充，title 必填项天然满足
             const needFields = (rule?.requiredFields ?? []).filter((f) => f !== "title");
-            const meta = metaByKey[g.key] ?? EMPTY_META;
+            const meta =
+              metaByKey[g.key] ?? (g.kind === "spot" ? metaFromItems(g.items) : EMPTY_META);
             return (
               <Card key={g.key} className="space-y-2 px-4 py-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone="slate">{t(KIND_LABEL[g.kind])}</Badge>
+                    <Badge tone="slate">{t(KIND_LABEL[g.kind] ?? g.kind)}</Badge>
                     <span className="text-[12px] text-slate-200">{describe(g)}</span>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -638,9 +716,7 @@ export default function Dwim() {
                       className="flex items-center justify-between gap-2 rounded border border-slate-800/60 px-2 py-1 text-[11px]"
                     >
                       <span className="num shrink-0 text-slate-500">{itemDate(it)}</span>
-                      <span className="flex-1 truncate text-slate-400">
-                        {it.payload.note || it.payload.title || "—"}
-                      </span>
+                      <span className="flex-1 truncate text-slate-400">{itemTitle(it)}</span>
                       <span className="num shrink-0 text-slate-200">
                         {yuan(Number(it.payload.amount ?? 0))}
                       </span>
@@ -693,6 +769,63 @@ export default function Dwim() {
         >
           <div className="text-[12px] text-slate-400">
             {t("确定清空缓冲？不会写入任何交易。")}
+          </div>
+        </Modal>
+      )}
+
+      {mailIssue && (
+        <Modal
+          open
+          title={t("部分邮件未能处理")}
+          onClose={() => setMailIssue(null)}
+          width={640}
+          footer={<Button onClick={() => setMailIssue(null)}>{t("关闭")}</Button>}
+        >
+          <div className="space-y-2 text-[12px]">
+            {mailIssue.added > 0 && (
+              <div className="rounded-md border border-emerald-800/50 bg-emerald-950/20 px-2.5 py-1.5 text-emerald-200">
+                {t("已从邮件拉入 {{n}} 笔记录（尚未写入账本）；另有 {{m}} 封邮件处理失败或部分失败：", {
+                  n: mailIssue.added,
+                  m: mailIssue.items.length,
+                })}
+              </div>
+            )}
+            {mailIssue.added === 0 && (
+              <div className="text-slate-400">
+                {t("有 {{m}} 封邮件处理失败或部分失败：", { m: mailIssue.items.length })}
+              </div>
+            )}
+            {mailIssue.syncError && (
+              <div className="whitespace-pre-wrap break-words rounded-md border border-rose-800/50 bg-rose-950/20 px-2.5 py-1.5 text-rose-200">
+                {mailIssue.syncError}
+              </div>
+            )}
+            <div className="max-h-[42vh] space-y-1.5 overflow-auto pr-1">
+              {mailIssue.items.map((m, i) => (
+                <div
+                  key={`${m.sentAt ?? ""}-${m.subject}-${i}`}
+                  className="rounded-md border border-slate-800/80 px-2.5 py-2"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={m.status === "partial" ? "amber" : "rose"}>
+                      {m.status === "partial" ? t("部分失败") : t("失败")}
+                    </Badge>
+                    <span className="num text-[11px] text-slate-500">
+                      {formatMailTime(m.sentAt)}
+                    </span>
+                    <span className="min-w-0 flex-1 break-words text-[12px] text-slate-200">
+                      {m.subject || t("（无主题）")}
+                    </span>
+                  </div>
+                  <div className="mt-1 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-rose-300">
+                    {m.error}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="text-[11px] leading-relaxed text-slate-500">
+              {t("已解析出的记录会保留在缓冲中；失败邮件请根据错误信息修正后重新发送。")}
+            </div>
           </div>
         </Modal>
       )}

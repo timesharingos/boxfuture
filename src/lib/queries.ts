@@ -1,6 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./ipc";
-import type { Bootstrap, PassView, StateVersion } from "./types";
+import type { Bootstrap, MailStatusView, PassView, StateVersion } from "./types";
+
+/** 邮件状态的 query key（保存设置/后台开关后可直接回写或定向刷新）。 */
+export const MAIL_STATUS_KEY = ["mail-status"] as const;
 
 export function useBootstrap() {
   return useQuery<Bootstrap>({
@@ -128,5 +131,12 @@ export function usePasses() {
   return useQuery<PassView[]>({
     queryKey: ["passes"],
     queryFn: api.listPasses,
+  });
+}
+
+export function useMailStatus() {
+  return useQuery<MailStatusView>({
+    queryKey: MAIL_STATUS_KEY,
+    queryFn: api.mailStatus,
   });
 }
