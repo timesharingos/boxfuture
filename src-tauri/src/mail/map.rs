@@ -233,14 +233,24 @@ fn resolve_account(conn: &Connection, raw: &str) -> Result<Acc, String> {
             .map_err(|e| format!("读取账户失败：{e}"))?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(|e| format!("读取账户失败：{e}"))?;
-        match rows.len() {
-            0 => return Err(format!("账户不存在：{raw}")),
-            1 => rows.into_iter().next().unwrap(),
-            _ => {
-                return Err(format!(
-                    "存在多个同名账户「{raw}」，请改用账户 ID（可在「账户」页查看）"
-                ))
-            }
+        if rows.is_empty() {
+            return Err(format!("账户不存在：{raw}"));
+        }
+        // Archived accounts are history: when a user keeps an old archived "日常" next to a
+        // new active "日常", the name is not ambiguous for new entries. Only multiple
+        // *active* accounts with the same name need an explicit ID.
+        let active: Vec<Acc> = rows.into_iter().filter(|a| !a.archived).collect();
+        if active.is_empty() {
+            return Err(format!("账户「{raw}」已归档，不能记账"));
+        }
+        if active.len() == 1 {
+            active.into_iter().next().unwrap()
+        } else {
+            let ids: Vec<&str> = active.iter().map(|a| a.id.as_str()).collect();
+            return Err(format!(
+                "存在多个同名未归档账户「{raw}」（{}），请改用账户 ID（可在「账户」页复制）",
+                ids.join("、")
+            ));
         }
     };
     if acc.archived {
@@ -912,5 +922,57 @@ mod tests {
         let out = map_records(&conn, &[huge_price]);
         assert!(out.items.is_empty());
         assert!(out.errors[0].contains("unitPrice 过大"), "{:?}", out.errors);
+    }
+
+    #[test]
+    fn name_resolution_ignores_archived_duplicates_and_lists_active_ids() {
+        let conn = setup();
+        // A real-world pattern: keep the archived old account next to the active new one.
+        conn.execute(
+            "INSERT INTO account(id,name,kind,currency,sort,archived,created_at)
+             VALUES ('old_daily','日常卡','bank','CNY',99,1,'x')",
+            [],
+        )
+        .unwrap();
+        let out = map_records(
+            &conn,
+            &[rec(
+                "spot",
+                &[("date", "2026-12-22"), ("account", "日常卡"), ("amount", "10")],
+            )],
+        );
+        assert!(out.errors.is_empty(), "{:?}", out.errors);
+        assert_eq!(out.items[0].payload["accountId"], "acc_daily");
+
+        // Two *active* same-name accounts are genuinely ambiguous; the error must list the
+        // IDs so the user can pick one (and the Accounts page now shows/copies IDs).
+        conn.execute(
+            "INSERT INTO account(id,name,kind,currency,sort,archived,created_at)
+             VALUES ('new_daily','日常卡','bank','CNY',98,0,'x')",
+            [],
+        )
+        .unwrap();
+        let out = map_records(
+            &conn,
+            &[rec(
+                "spot",
+                &[("date", "2026-12-22"), ("account", "日常卡"), ("amount", "10")],
+            )],
+        );
+        assert!(out.items.is_empty());
+        assert!(out.errors[0].contains("多个同名未归档账户"), "{:?}", out.errors);
+        assert!(out.errors[0].contains("acc_daily"));
+        assert!(out.errors[0].contains("new_daily"));
+
+        // Explicit ID still picks the right active account despite the duplicate name.
+        let out = map_records(
+            &conn,
+            &[rec(
+                "spot",
+                &[("date", "2026-12-22"), ("account", "new_daily"), ("amount", "10")],
+            )],
+        );
+        assert!(out.errors.is_empty(), "{:?}", out.errors);
+        assert_eq!(out.items[0].payload["accountId"], "new_daily");
     }
 }

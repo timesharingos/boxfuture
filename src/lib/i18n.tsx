@@ -298,6 +298,9 @@ const EN: Record<string, string> = {
   "关于归档": "About archiving",
   "归档的账户不再参与月结与统计，但历史记录完整保留。已归档账户不能新建交易。":
     "Archived accounts stop participating in month close and reports, but keep their full history. They cannot receive new entries.",
+  "账户 ID": "Account ID",
+  "账户 ID 可用于邮件的 account 字段；多个未归档账户同名时请直接填 ID；已归档账户不能记账。":
+    "The account ID can be used in an email's account field; use the ID directly when multiple active accounts share a name; archived accounts cannot receive entries.",
   "新建逻辑账户": "New account",
   "{{m}} 起的规律预算": "Recurring budget from {{m}}",
   "创建当月即刻生效；0 表示不使用规律预算": "Effective from the creation month; 0 means no recurring budget",

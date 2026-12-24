@@ -41,6 +41,28 @@ export default function Accounts() {
 
   const accounts = boot.data?.accounts ?? [];
 
+  async function copyId(id: string) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(id);
+        toast(t("已复制"), "success");
+        return;
+      }
+      const ta = document.createElement("textarea");
+      ta.value = id;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (!ok) throw new Error("copy failed");
+      toast(t("已复制"), "success");
+    } catch {
+      toast(t("复制失败，请手动选择文本复制"), "error");
+    }
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -69,12 +91,22 @@ export default function Accounts() {
             {accounts.map((a) => (
               <tr key={a.id} className={a.archived ? "opacity-50" : ""}>
                 <td className="text-slate-200">
-                  {a.name}
-                  {a.archived && (
-                    <Badge tone="slate" className="ml-2">
-                      {t("已归档")}
-                    </Badge>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>{a.name}</span>
+                    {a.archived && <Badge tone="slate">{t("已归档")}</Badge>}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-600">
+                    <span className="select-all font-mono" title={t("账户 ID")}>
+                      {a.id}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-sky-500/80 hover:text-sky-300"
+                      onClick={() => copyId(a.id)}
+                    >
+                      {t("复制")}
+                    </button>
+                  </div>
                 </td>
                 <td className="text-slate-400">
                   {t(KIND_OPTIONS.find((k) => k.value === a.kind)?.label ?? a.kind)}
@@ -138,6 +170,9 @@ export default function Accounts() {
       <Card className="card-pad text-[11px] leading-relaxed text-slate-500">
         <div className="mb-1 font-medium text-slate-400">{t("关于归档")}</div>
         {t("归档的账户不再参与月结与统计，但历史记录完整保留。已归档账户不能新建交易。")}
+        <div className="mt-1.5 border-t border-slate-800 pt-1.5">
+          {t("账户 ID 可用于邮件的 account 字段；多个未归档账户同名时请直接填 ID；已归档账户不能记账。")}
+        </div>
       </Card>
 
       <CreateAccountModal open={creating} onClose={() => setCreating(false)} month={month} />
